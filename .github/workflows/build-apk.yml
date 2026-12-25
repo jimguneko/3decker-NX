@@ -613,8 +613,13 @@ jobs:
         run: |
           set -o pipefail
           chmod +x ./gradlew
-          ./gradlew :app:assembleRelease -x verifyReleaseResources \
-            --console=plain --max-workers=2 2>&1 | tee "$RUNNER_TEMP/logs/azahar.log"
+          # Maven Central 403 sesaat (run #16 dagger 2.28.3): retry 3x jeda naik
+          for i in 1 2 3; do
+            ./gradlew :app:assembleRelease -x verifyReleaseResources \
+              --console=plain --max-workers=2 2>&1 | tee -a "$RUNNER_TEMP/logs/azahar.log" && break
+            echo "azahar percobaan $i gagal, jeda $((i*60)) detik"; sleep $((i*60))
+            [ "$i" = 3 ] && exit 1
+          done
           cp -v app/build/outputs/aar/app-release.aar "$GITHUB_WORKSPACE/out-aar/azahar-3ds.aar"
           sha256sum "$GITHUB_WORKSPACE/out-aar/azahar-3ds.aar"
       - uses: actions/upload-artifact@v4
@@ -679,7 +684,9 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
         run: |
           set -euo pipefail
-          sudo apt-get update -qq && sudo apt-get install -y -qq meson bison ninja-build zip
+          sudo apt-get update -qq && sudo apt-get install -y -qq bison ninja-build zip
+          pip install --quiet "meson>=1.7" || pip3 install --quiet --break-system-packages "meson>=1.7"
+          meson --version
           pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
           mkdir -p "$RUNNER_TEMP/thor" "$RUNNER_TEMP/logs"
           git clone --filter=blob:none https://gitlab.freedesktop.org/mesa/mesa.git "$RUNNER_TEMP/mesa"
