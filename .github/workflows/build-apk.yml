@@ -684,12 +684,15 @@ jobs:
           which glslangValidator && glslangValidator --version | head -1
           pip install --quiet "meson>=1.7" || pip3 install --quiet --break-system-packages "meson>=1.7"
           meson --version
-          pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
+          pip install --quiet fonttools mako || pip3 install --quiet --break-system-packages fonttools mako
           mkdir -p "$RUNNER_TEMP/thor" "$RUNNER_TEMP/logs"
           # NDK clang++ menolak -static-libstdc++ di cross file upstream (run #22)
           sed -i "s/, '-static-libstdc++'//g" s2/android/tools/thor-turnip/universal/build-universal.sh s2/android/tools/thor-turnip/build.sh
           grep -rn static-libstdc s2/android/tools/thor-turnip/ || echo "static-libstdc++ bersih"
+          python3 -c "import mako; print('mako', mako.__version__)"
           git clone --filter=blob:none https://gitlab.freedesktop.org/mesa/mesa.git "$RUNNER_TEMP/mesa"
+          git -C "$RUNNER_TEMP/mesa" fetch --tags --force origin
+          git -C "$RUNNER_TEMP/mesa" tag -l 'mesa-26*' | tail -5
           # Universal v3 (default): Mesa c5ef4bd + patch repo
           git -C "$RUNNER_TEMP/mesa" checkout -q c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275
           bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal" || {
