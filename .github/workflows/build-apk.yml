@@ -547,8 +547,11 @@ jobs:
         run: |
           set -o pipefail
           chmod +x ./gradlew
-          ./gradlew :app:assembleRelease --console=plain --max-workers=2 \
-            2>&1 | tee "$RUNNER_TEMP/logs/cemu.log"
+          for i in 1 2 3; do
+            ./gradlew :app:assembleRelease --console=plain --max-workers=2 \
+              2>&1 | tee -a "$RUNNER_TEMP/logs/cemu.log" && break
+            [ "$i" = 3 ] && exit 1; sleep $((i*60))
+          done
           cp -v app/build/outputs/aar/app-release.aar "$GITHUB_WORKSPACE/out-aar/cemu-wiiu.aar"
           sha256sum "$GITHUB_WORKSPACE/out-aar/cemu-wiiu.aar"
       - uses: actions/upload-artifact@v4
@@ -697,8 +700,10 @@ jobs:
           git -C "$RUNNER_TEMP/mesa" checkout -q c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275
           bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal" || {
             echo "=== meson-log universal ==="; cat "$RUNNER_TEMP/thor-universal/build/meson-logs/meson-log.txt" 2>/dev/null | tail -100; exit 1; }
-          ls "$RUNNER_TEMP/thor-universal/zip"
-          UNI=$(ls "$RUNNER_TEMP"/thor-universal/zip/*.zip | head -1)
+          ls -R "$RUNNER_TEMP/thor-universal" | head -50
+          UNI=$(find "$RUNNER_TEMP/thor-universal" -name '*.zip' | head -1)
+          test -n "$UNI" || { echo "ERROR: zip universal tidak ditemukan"; exit 1; }
+          echo "UNI=$UNI"
           # Oq backup: Mesa 944ddb8
           git -C "$RUNNER_TEMP/mesa" checkout -q -f 944ddb88a181fdc2b9545e17356b00854f2f2518
           git -C "$RUNNER_TEMP/mesa" clean -fdxq
