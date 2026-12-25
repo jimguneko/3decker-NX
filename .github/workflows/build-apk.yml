@@ -95,11 +95,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/logs"
           zsh android/ondevice/build.sh "$RUNNER_TEMP/stage-work" all \
             2>&1 | tee "$RUNNER_TEMP/logs/stage.log"
+          # Switch 2 butuh libnxaes.so dari s2 build.sh (mode zbic menambahkannya ke stage yang ada)
+          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" zbic \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
           ls -l "$RUNNER_TEMP/stage-work/stage/lib"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libpython3.14.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxpack.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libdmsh_xlate.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libSPIRV-Tools-shared.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxaes.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libzbicdec.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libcra.so"
           test -f "$RUNNER_TEMP/stage-work/stage/python/lib/python3.14/os.py"
           # prefix CPython Android ikut dikirim: libnxpack_s2.so butuh header+lib-nya
           tar -czf "$RUNNER_TEMP/stage.tar.gz" -C "$RUNNER_TEMP/stage-work" stage py/prefix
@@ -447,8 +453,14 @@ jobs:
           git clone --branch 2609b --depth 1 --recurse-submodules --shallow-submodules \
             https://github.com/dolphin-emu/dolphin.git "$RUNNER_TEMP/dolphin"
           git -C "$RUNNER_TEMP/dolphin" rev-parse HEAD | tee "$RUNNER_TEMP/logs/dolphin-commit.txt"
+          set -x
+          git -C "$RUNNER_TEMP/dolphin" apply --check -v --whitespace=nowarn \
+            "$PWD/android/gclib/dolphin-2609b-3decker.patch" 2>&1 | tee "$RUNNER_TEMP/logs/dolphin-apply-check.log" || true
           git -C "$RUNNER_TEMP/dolphin" apply --whitespace=nowarn \
+            "$PWD/android/gclib/dolphin-2609b-3decker.patch" || \
+          git -C "$RUNNER_TEMP/dolphin" apply --3way --whitespace=nowarn \
             "$PWD/android/gclib/dolphin-2609b-3decker.patch"
+          git -C "$RUNNER_TEMP/dolphin" status --porcelain | head -50
           echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/dolphin/Source/Android/local.properties"
           # API 2609b: File::GetUserPath(D_CONFIG_IDX), bukan GetUserConfigPath
           grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" | while read -r f; do
