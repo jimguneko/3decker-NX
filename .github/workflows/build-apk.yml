@@ -98,6 +98,9 @@ jobs:
           # Switch 2 butuh libnxaes.so dari s2 build.sh (mode zbic menambahkannya ke stage yang ada)
           zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" zbic \
             2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
+          # Translator harus dari tree s2 yang sama (nxPackXlateCheck menolak stale)
+          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" tools \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
           ls -l "$RUNNER_TEMP/stage-work/stage/lib"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libpython3.14.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxpack.so"
