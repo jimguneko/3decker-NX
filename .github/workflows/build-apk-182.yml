@@ -1,0 +1,986 @@
+# 3decker-NX — build APK STANDARD lengkap dari source (semua konsol + Switch 2)
+# Tiket: TIKET-20261225-02-3DECKER-NX-APK (Yuki 02 Builder, perintah Master via Sakura)
+# Target: Snapdragon, Android 13+  ->  -PnxFlavor=standard, minSdk 31, arm64-v8a saja.
+# Package release dev.threedecker.nx (-PnxApp=peanuts -PnxRelease=true).
+# Signing: TANPA keystore resmi upstream. Bila secrets NX_SIGN_STORE_B64/NX_SIGN_ALIAS/
+# NX_SIGN_PASS diisi pemilik fork, keystore itu yang dipakai; bila kosong, workflow
+# membuat keystore unofficial sekali pakai di runner (APK tidak bisa update di atas
+# APK resmi, dan build berikutnya tidak bisa update di atas build ini).
+# Thor Turnip: zip terpin SHA-256 a293f1e8... tidak bisa direproduksi byte-per-byte
+# dari source (catatan build-universal.sh upstream), jadi TIDAK dibangun ulang di sini.
+# Isi input thor_zip_url dengan URL zip resmi yang SHA-nya cocok, atau kosongkan:
+# modul Switch 2 tetap dibuat tanpa Thor (game Switch 2 jalan di driver bawaan HP,
+# risiko crash tercatat di bukti) dan workflow menulis peringatan itu apa adanya.
+# Tanpa game/prod.keys/firmware/BIOS/file Nintendo apa pun di workflow ini.
+name: build-apk-standard
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "versionName APK (README upstream 2026-12-24: 1.8.0)"
+        required: true
+        default: "1.8.2"
+      thor_zip_url:
+        description: "URL turnip.zip Thor terpin SHA a293f1e8... (kosong = tanpa Thor, dicatat)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-standard-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NX_VERSION: ${{ inputs.version || '1.8.0' }}
+  # Toolchain terkunci (temuan Rin/Kyoko + README tiap lib, diverifikasi di clone
+  # a7f3a4a9a3ac36bb09fce4b2ca50f8eaf8dab908):
+  NDK_MAIN: "28.2.13676358"      # app, s2, semua klasik
+  NDK_DOLPHIN: "30.0.15729638"   # Dolphin 2609b
+  NDK_CEMU: "29.0.14206865"      # Cemu 0.5
+  NDK_AZAHAR: "27.3.13750724"    # Azahar 2127.1.1
+  CMAKE_APP: "3.22.1"            # android/app
+  CMAKE_LIB: "3.31.6"            # klasik + Dolphin/Cemu/Azahar (>=3.25)
+  GRADLE_OPTS: "-Xms512m -Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+  CI_JOBS: "4"
+
+jobs:
+  # ---------------------------------------------------------------- stage packer
+  stage:
+    name: Stage packer (python + tools)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK/NDK/CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_MAIN}"
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: zsh + ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh ninja-build
+      - name: Build stage (android/ondevice/build.sh all)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/logs"
+          zsh android/ondevice/build.sh "$RUNNER_TEMP/stage-work" all \
+            2>&1 | tee "$RUNNER_TEMP/logs/stage.log"
+          # Switch 2 butuh libnxaes.so dari s2 build.sh (mode zbic menambahkannya ke stage yang ada)
+          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" zbic \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
+          # Modul _nxyaz0 untuk app final (peanuts ondevice-stage zbic)
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/stage-work" zbic \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
+          ls -l "$RUNNER_TEMP/stage-work/stage/lib"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libpython3.14.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxpack.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libdmsh_xlate.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libSPIRV-Tools-shared.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxaes.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libzbicdec.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/lib/libcra.so"
+          test -f "$RUNNER_TEMP/stage-work/stage/python/lib/python3.14/os.py"
+          test -f "$RUNNER_TEMP/stage-work/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
+          # prefix CPython Android ikut dikirim: libnxpack_s2.so butuh header+lib-nya
+          tar -czf "$RUNNER_TEMP/stage.tar.gz" -C "$RUNNER_TEMP/stage-work" stage py/prefix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-packer
+          path: ${{ runner.temp }}/stage.tar.gz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-stage
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------- klasik A: GBA/DS/NES
+  classic-a:
+    name: AAR klasik A (gbalib 3 + DS + NES/SNES)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK/NDK/CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_MAIN}"
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_MAIN" >> "$GITHUB_ENV"
+          echo "CMAKE_BIN=$ANDROID_HOME/cmake/$CMAKE_LIB/bin" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/src" out-aar
+      - name: Helper pin/patch (port bash dari .ps1 upstream)
+        run: |
+          cat > "$RUNNER_TEMP/ci-common.sh" <<'EOS'
+          fetch_pin() { # dir url commit
+            local d=$1 url=$2 commit=$3
+            if [ ! -d "$d/.git" ]; then rm -rf "$d"; mkdir -p "$(dirname "$d")"; git init -q "$d"; fi
+            git -C "$d" fetch -q --depth 1 "$url" "$commit"
+            git -C "$d" -c advice.detachedHead=false checkout -q FETCH_HEAD
+            [ "$(git -C "$d" rev-parse HEAD)" = "$commit" ] || { echo "ERROR pin $d"; return 1; }
+            echo "pin OK $d @ $commit"
+          }
+          apply_patches() { # dir patch...
+            local d=$1; shift
+            for p in "$@"; do echo "apply $p"; git -C "$d" apply --whitespace=nowarn "$p"; done
+          }
+          gradle_aar() { # project-relpath property src tasks...
+            local proj=$1 prop=$2 src=$3; shift 3
+            (cd android/app && ./gradlew -p "../$proj" clean "$@" "-P$prop=$src" \
+              --console=plain --max-workers=2)
+          }
+          EOS
+      - name: gbalib — mGBA core + 3 AAR (fondasi semua klasik)
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/gba; mkdir -p "$SRC"
+          fetch_pin "$SRC/LibretroDroid" https://github.com/Swordfish90/LibretroDroid.git 8835c3098514390a271e36983957f7bb5f40abf1
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          fetch_pin "$SRC/mgba" https://github.com/mgba-emu/mgba.git 26b7884bc25a5933960f3cdcd98bac1ae14d42e2
+          git -C "$SRC/LibretroDroid" submodule update --init --depth 1
+          [ "$(git -C "$SRC/LibretroDroid/libretrodroid/src/main/cpp/oboe" rev-parse HEAD)" = b15f5e39c01a7ada306d959e5129620b145fb8b4 ]
+          [ "$(git -C "$SRC/LibretroDroid/libretrodroid/src/main/cpp/libretro/libretro-common" rev-parse HEAD)" = b0c348ea5543c4d7fb0bc479258aa6988b20c0c9 ]
+          apply_patches "$SRC/LibretroDroid" \
+            "$PWD/android/gbalib/patches/libretrodroid-sram-guard.patch" \
+            "$PWD/android/gbalib/patches/libretrodroid-picture.patch"
+          "$CMAKE_BIN/cmake" -S "$SRC/mgba" -B "$SRC/mgba-build" -G Ninja \
+            "-DCMAKE_MAKE_PROGRAM=$CMAKE_BIN/ninja" \
+            "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=none \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_LIBRETRO=ON -DDISABLE_DEPS=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF \
+            -DBUILD_SHARED=OFF -DBUILD_STATIC=OFF -DSKIP_LIBRARY=ON -DBUILD_GL=OFF \
+            -DBUILD_GLES2=OFF -DBUILD_GLES3=OFF -DUSE_GDB_STUB=OFF -DUSE_DEBUGGERS=OFF \
+            -DENABLE_SCRIPTING=OFF -DUSE_EDITLINE=OFF
+          "$CMAKE_BIN/ninja" -C "$SRC/mgba-build" -j"$CI_JOBS" mgba_libretro
+          JNI=android/gbalib/project/gba/jniLibs/arm64-v8a; mkdir -p "$JNI"
+          cp -v "$SRC/mgba-build/mgba_libretro.so" "$JNI/libmgba_libretro_android.so"
+          gradle_aar gbalib/project gbaSrc "$SRC" assembleRelease
+          cp -v android/gbalib/project/retro/build/outputs/aar/retro-release.aar out-aar/libretrodroid.aar
+          cp -v android/gbalib/project/pad/build/outputs/aar/pad-release.aar out-aar/radialgamepad.aar
+          cp -v android/gbalib/project/gba/build/outputs/aar/gba-release.aar out-aar/gba-mgba.aar
+        # log per komponen ditulis langkah berikutnya dari output job; kegagalan
+        # komponen ini menggagalkan job (gbalib wajib: tanpa 3 AAR ini semua
+        # klasik lain diam-diam tidak masuk APK).
+      - name: DS — melonDS DS core + nds-melonds.aar
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/nds; mkdir -p "$SRC/deps"
+          fetch_pin "$SRC/melonds-ds" https://github.com/JesseTG/melonds-ds.git f394adbacb5722ee97c1b37c8064da9a25818310
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          fetch_pin "$SRC/deps/melonds-src" https://github.com/JesseTG/melonDS.git 16f127dbb587a73371827ce79689c5d237c4b59b
+          fetch_pin "$SRC/deps/libretro-common-src" https://github.com/libretro/libretro-common.git fa8a1b572a444fcb552007019f8caf68281108aa
+          fetch_pin "$SRC/deps/embed-binaries-src" https://github.com/andoalon/embed-binaries.git 078b62beba97e8192c99bfb16d5e17220cfc7598
+          fetch_pin "$SRC/deps/glm-src" https://github.com/g-truc/glm.git 6f14f4792a0cde5d0cf2c910506724d61cb95834
+          fetch_pin "$SRC/deps/libslirp-src" https://github.com/JesseTG/libslirp-mirror.git e61dbd459c8c06607b3a84694489427e8ec60f17
+          fetch_pin "$SRC/deps/pntr-src" https://github.com/robloach/pntr.git a47fe167703b0ac3bfad00785b20b0dce6712509
+          fetch_pin "$SRC/deps/fmt-src" https://github.com/fmtlib/fmt.git 1be298e1bd68957e4cd352e1f676f00e07dcfb57
+          fetch_pin "$SRC/deps/yamc-src" https://github.com/yohhoy/yamc.git 4e015a7e8eb0d61c34e6928676c8c78881a72d73
+          fetch_pin "$SRC/deps/span-lite-src" https://github.com/martinmoene/span-lite.git f63fe2974943b5f555b928b10d910e457fbb93d4
+          fetch_pin "$SRC/deps/date-src" https://github.com/HowardHinnant/date.git 179a6b921ccd6179b5b04dce812a89f71a51b4df
+          fetch_pin "$SRC/deps/zlib-src" https://github.com/madler/zlib.git da607da739fa6047df13e66a2af6b8bec7c2a498
+          "$CMAKE_BIN/cmake" -S "$SRC/melonds-ds" -B "$SRC/build" -G Ninja \
+            "-DCMAKE_MAKE_PROGRAM=$CMAKE_BIN/ninja" \
+            "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_OPENGL=OFF -DENABLE_JIT=ON -DENABLE_THREADED_RENDERER=ON \
+            -DBUILD_TESTING=OFF -DTRACY_ENABLE=OFF \
+            "-DFETCHCONTENT_BASE_DIR=$SRC/deps" -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+          "$CMAKE_BIN/ninja" -C "$SRC/build" -j"$CI_JOBS" melondsds_libretro
+          SO=$(find "$SRC/build" -name 'melondsds_libretro_android.so' | head -1)
+          test -n "$SO"
+          JNI=android/ndslib/project/nds/jniLibs/arm64-v8a; mkdir -p "$JNI"
+          cp -v "$SO" "$JNI/libmelondsds_libretro_android.so"
+          gradle_aar ndslib/project ndsSrc "$SRC" :nds:assembleRelease
+          cp -v android/ndslib/project/nds/build/outputs/aar/nds-release.aar out-aar/nds-melonds.aar
+      - name: NES+SNES — Nestopia + Supafaust cores + 2 AAR
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/nes; mkdir -p "$SRC"
+          fetch_pin "$SRC/nestopia" https://github.com/libretro/nestopia.git d071ee07c39b5501bb7de5122beae05e11649fc6
+          fetch_pin "$SRC/supafaust" https://github.com/libretro/supafaust.git 642d1d1b6684aa7e306a02a89885f3f5456a5157
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          apply_patches "$SRC/supafaust" "$PWD/android/neslib/patches/supafaust-load-error.patch"
+          OUT=$SRC/nes-build; mkdir -p "$OUT"
+          "$NDK/ndk-build" "NDK_PROJECT_PATH=$OUT" \
+            "APP_BUILD_SCRIPT=$PWD/android/neslib/jni/Android.mk" \
+            "NDK_APPLICATION_MK=$PWD/android/neslib/jni/Application.mk" \
+            "NES_SRC=$SRC" "NESTOPIA_REV=d071ee07c3" "SUPAFAUST_REV=642d1d1b66" -j"$CI_JOBS"
+          mkdir -p android/neslib/project/nes/jniLibs/arm64-v8a android/neslib/project/snes/jniLibs/arm64-v8a
+          cp -v "$OUT/libs/arm64-v8a/libnestopia_libretro_android.so" android/neslib/project/nes/jniLibs/arm64-v8a/
+          cp -v "$OUT/libs/arm64-v8a/libsupafaust_libretro_android.so" android/neslib/project/snes/jniLibs/arm64-v8a/
+          gradle_aar neslib/project nesSrc "$SRC" :nes:assembleRelease :snes:assembleRelease
+          cp -v android/neslib/project/nes/build/outputs/aar/nes-release.aar out-aar/nes-nestopia.aar
+          cp -v android/neslib/project/snes/build/outputs/aar/snes-release.aar out-aar/snes-supafaust.aar
+      - name: Bukti AAR klasik A
+        if: always()
+        run: |
+          ls -l out-aar/ || true; sha256sum out-aar/*.aar 2>/dev/null | tee "$RUNNER_TEMP/logs/aar-classic-a.sha256" || true
+          for a in libretrodroid radialgamepad gba-mgba nds-melonds nes-nestopia snes-supafaust; do
+            test -s "out-aar/$a.aar" || { echo "ERROR AAR hilang: $a"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: aar-classic-a, path: out-aar/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-classic-a
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------ klasik B: N64/Sega/PS1
+  classic-b:
+    name: AAR klasik B (N64 + Sega + PS1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK/NDK/CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_MAIN}"
+          echo "NDK=$ANDROID_HOME/ndk/$NDK_MAIN" >> "$GITHUB_ENV"
+          echo "CMAKE_BIN=$ANDROID_HOME/cmake/$CMAKE_LIB/bin" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/logs" "$RUNNER_TEMP/src" out-aar
+      - name: Helper pin/patch
+        run: |
+          cat > "$RUNNER_TEMP/ci-common.sh" <<'EOS'
+          fetch_pin() {
+            local d=$1 url=$2 commit=$3
+            if [ ! -d "$d/.git" ]; then rm -rf "$d"; mkdir -p "$(dirname "$d")"; git init -q "$d"; fi
+            git -C "$d" fetch -q --depth 1 "$url" "$commit"
+            git -C "$d" -c advice.detachedHead=false checkout -q FETCH_HEAD
+            [ "$(git -C "$d" rev-parse HEAD)" = "$commit" ] || { echo "ERROR pin $d"; return 1; }
+            echo "pin OK $d @ $commit"
+          }
+          apply_patches() { local d=$1; shift; for p in "$@"; do echo "apply $p"; git -C "$d" apply --whitespace=nowarn "$p"; done; }
+          gradle_aar() {
+            local proj=$1 prop=$2 src=$3; shift 3
+            (cd android/app && ./gradlew -p "../$proj" clean "$@" "-P$prop=$src" --console=plain --max-workers=2)
+          }
+          EOS
+      - name: N64 — mupen64plus-next core + libretrodroid-vulkan + n64 AAR
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/n64; mkdir -p "$SRC"
+          fetch_pin "$SRC/mupen64plus-libretro-nx" https://github.com/libretro/mupen64plus-libretro-nx.git 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          fetch_pin "$SRC/LibretroDroid" https://github.com/Swordfish90/LibretroDroid.git 8835c3098514390a271e36983957f7bb5f40abf1
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          git -C "$SRC/LibretroDroid" -c core.autocrlf=false submodule update --init --depth 1
+          [ "$(git -C "$SRC/LibretroDroid/libretrodroid/src/main/cpp/oboe" rev-parse HEAD)" = b15f5e39c01a7ada306d959e5129620b145fb8b4 ]
+          [ "$(git -C "$SRC/LibretroDroid/libretrodroid/src/main/cpp/libretro/libretro-common" rev-parse HEAD)" = b0c348ea5543c4d7fb0bc479258aa6988b20c0c9 ]
+          apply_patches "$SRC/LibretroDroid" \
+            "$PWD/android/n64lib/patches/libretrodroid-vulkan.patch" \
+            "$PWD/android/gbalib/patches/libretrodroid-picture.patch"
+          OUT=$SRC/n64-build; mkdir -p "$OUT"
+          "$NDK/ndk-build" "NDK_PROJECT_PATH=$OUT" \
+            "APP_BUILD_SCRIPT=$PWD/android/n64lib/jni/Android.mk" \
+            "NDK_APPLICATION_MK=$PWD/android/n64lib/jni/Application.mk" \
+            "N64_SRC=$SRC/mupen64plus-libretro-nx" \
+            "N64_STRINGS=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strings" \
+            "N64_TR=/usr/bin/tr" "N64_AWK=/usr/bin/awk" -j"$CI_JOBS"
+          JNI=android/n64lib/project/n64/jniLibs/arm64-v8a; mkdir -p "$JNI"
+          cp -v "$OUT/libs/arm64-v8a/libmupen64plus_next_libretro_android.so" "$JNI/"
+          gradle_aar n64lib/project n64Src "$SRC" assembleRelease
+          # :retro adalah modul gbalib/project/retro (settings.gradle n64lib)
+          cp -v android/gbalib/project/retro/build/outputs/aar/retro-release.aar out-aar/libretrodroid-vulkan.aar
+          cp -v android/n64lib/project/n64/build/outputs/aar/n64-release.aar out-aar/n64-mupen64plus.aar
+      - name: Sega — BlastEm core + sega-blastem.aar
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/sega; mkdir -p "$SRC"
+          fetch_pin "$SRC/blastem" https://github.com/libretro/blastem.git b910633a2564a167939891c1c66b8b8de0c6f22f
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          apply_patches "$SRC/blastem" "$PWD/android/segalib/patches/blastem-3decker.patch"
+          OUT=$SRC/sega-build; GEN=$OUT/gen; mkdir -p "$GEN"
+          python3 -X utf8 android/segalib/gen_sources.py "$SRC/blastem" "$GEN"
+          ls -lh "$GEN"   # m68k.c hasil generate ~56MB: compiler butuh RAM besar, jobs dibatasi
+          "$NDK/ndk-build" "NDK_PROJECT_PATH=$OUT" \
+            "APP_BUILD_SCRIPT=$PWD/android/segalib/jni/Android.mk" \
+            "NDK_APPLICATION_MK=$PWD/android/segalib/jni/Application.mk" \
+            "SEGA_SRC=$SRC" "SEGA_GEN=$GEN" -j2
+          JNI=android/segalib/project/sega/jniLibs/arm64-v8a; mkdir -p "$JNI"
+          cp -v "$OUT/libs/arm64-v8a/libblastem_libretro_android.so" "$JNI/"
+          gradle_aar segalib/project segaSrc "$SRC" :sega:assembleRelease
+          cp -v android/segalib/project/sega/build/outputs/aar/sega-release.aar out-aar/sega-blastem.aar
+      - name: PS1 — SwanStation core + ps1-swanstation.aar
+        run: |
+          set -euo pipefail; source "$RUNNER_TEMP/ci-common.sh"
+          SRC=$RUNNER_TEMP/src/ps1; mkdir -p "$SRC"
+          fetch_pin "$SRC/swanstation" https://github.com/libretro/swanstation.git c79458aa0b1ec2b19705e4d1f2a9971db9b2590e
+          fetch_pin "$SRC/RadialGamePad" https://github.com/Swordfish90/RadialGamePad.git aed3bc77661ce400f580013571840332ca5f4a22
+          apply_patches "$SRC/swanstation" "$PWD/android/ps1lib/patches/swanstation-3decker.patch"
+          "$CMAKE_BIN/cmake" -S "$SRC/swanstation" -B "$SRC/build" -G Ninja \
+            "-DCMAKE_MAKE_PROGRAM=$CMAKE_BIN/ninja" \
+            "-DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static \
+            -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--version-script=$PWD/android/ps1lib/exports.map -Wl,--gc-sections"
+          "$CMAKE_BIN/cmake" --build "$SRC/build" --parallel "$CI_JOBS"
+          SO=$(find "$SRC/build" -name 'libswanstation_libretro_android.so' | head -1)
+          test -n "$SO"
+          JNI=android/ps1lib/project/ps1/jniLibs/arm64-v8a; mkdir -p "$JNI"
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+            -o "$JNI/libswanstation_libretro_android.so" "$SO"
+          gradle_aar ps1lib/project ps1Src "$SRC" :ps1:assembleRelease
+          cp -v android/ps1lib/project/ps1/build/outputs/aar/ps1-release.aar out-aar/ps1-swanstation.aar
+      - name: Bukti AAR klasik B
+        if: always()
+        run: |
+          ls -l out-aar/ || true; sha256sum out-aar/*.aar 2>/dev/null | tee "$RUNNER_TEMP/logs/aar-classic-b.sha256" || true
+          for a in libretrodroid-vulkan n64-mupen64plus sega-blastem ps1-swanstation; do
+            test -s "out-aar/$a.aar" || { echo "ERROR AAR hilang: $a"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: aar-classic-b, path: out-aar/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-classic-b
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------- Dolphin
+  dolphin:
+    name: AAR Dolphin GC/Wii (2609b)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK 37 + NDK Dolphin + CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_DOLPHIN}"
+          mkdir -p "$RUNNER_TEMP/logs" out-aar
+          ls "$ANDROID_HOME/ndk/$NDK_DOLPHIN/source.properties" && \
+            grep Pkg.Revision "$ANDROID_HOME/ndk/$NDK_DOLPHIN/source.properties"
+      - name: Clone Dolphin tag 2609b + patch 3decker
+        run: |
+          set -euo pipefail
+          git clone --branch 2609b --depth 1 --recurse-submodules --shallow-submodules \
+            https://github.com/dolphin-emu/dolphin.git "$RUNNER_TEMP/dolphin"
+          git -C "$RUNNER_TEMP/dolphin" rev-parse HEAD | tee "$RUNNER_TEMP/logs/dolphin-commit.txt"
+          set -x
+          git -C "$RUNNER_TEMP/dolphin" apply --check -v --whitespace=nowarn \
+            "$PWD/android/gclib/dolphin-2609b-3decker.patch" 2>&1 | tee "$RUNNER_TEMP/logs/dolphin-apply-check.log" || true
+          git -C "$RUNNER_TEMP/dolphin" apply --whitespace=nowarn \
+            "$PWD/android/gclib/dolphin-2609b-3decker.patch" || \
+          git -C "$RUNNER_TEMP/dolphin" apply --3way --whitespace=nowarn \
+            "$PWD/android/gclib/dolphin-2609b-3decker.patch"
+          git -C "$RUNNER_TEMP/dolphin" status --porcelain | head -50
+          # Patch mengganti nama warna jadi gc_ic_launcher_background; samakan rujukan ic_launcher.xml
+          grep -rl "@color/ic_launcher_background" "$RUNNER_TEMP/dolphin/Source/Android/app/src/main/res" | while read -r f; do
+            sed -i 's|@color/ic_launcher_background|@color/gc_ic_launcher_background|g' "$f"; echo "patched $f";
+          done || true
+          echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/dolphin/Source/Android/local.properties"
+          # API 2609b: File::GetUserPath(D_CONFIG_IDX), bukan GetUserConfigPath
+          { grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" || true; } | while read -r f; do
+            sed -i -e 's/File::GetUserConfigPath() + GetUserPath(D_CONFIG_IDX)/File::GetUserPath(D_CONFIG_IDX)/g' -e 's/GetUserConfigPath()/File::GetUserPath(D_CONFIG_IDX)/g' -e 's/\([^:]\w*\)GetUserPath(/\1File::GetUserPath(/g' "$f"; echo "patched $f";
+          done
+          if grep -rn "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source"; then echo "ERROR sisa GetUserConfigPath"; exit 1; fi
+      - name: Build dolphin-gc.aar
+        working-directory: ${{ runner.temp }}/dolphin/Source/Android
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --console=plain --max-workers=2 \
+            2>&1 | tee "$RUNNER_TEMP/logs/dolphin.log"
+          cp -v app/build/outputs/aar/app-release.aar "$GITHUB_WORKSPACE/out-aar/dolphin-gc.aar"
+          sha256sum "$GITHUB_WORKSPACE/out-aar/dolphin-gc.aar"
+      - uses: actions/upload-artifact@v4
+        with: { name: aar-dolphin, path: out-aar/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-dolphin
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------- Cemu
+  cemu:
+    name: AAR Cemu Wii U (0.5, vcpkg)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK 36 + NDK Cemu + CMake + host tools vcpkg
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_CEMU}"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential pkg-config curl zip unzip tar \
+            autoconf automake libtool python3
+          mkdir -p "$RUNNER_TEMP/logs" out-aar
+      - name: Clone Cemu tag 0.5 + patch 3decker
+        run: |
+          set -euo pipefail
+          git clone --branch 0.5 --depth 1 --recurse-submodules --shallow-submodules \
+            https://github.com/SSimco/Cemu.git "$RUNNER_TEMP/cemu"
+          git -C "$RUNNER_TEMP/cemu" rev-parse HEAD | tee "$RUNNER_TEMP/logs/cemu-commit.txt"
+          git -C "$RUNNER_TEMP/cemu" apply --whitespace=nowarn \
+            "$PWD/android/wiiulib/cemu-0.5-3decker.patch"
+          echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/cemu/src/android/local.properties"
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/cemu/vcpkg_installed
+            ~/.cache/vcpkg
+          key: cemu-vcpkg-0.5-${{ hashFiles('android/wiiulib/cemu-0.5-3decker.patch') }}
+      - name: "Build cemu-wiiu.aar (vcpkg boost/glslang/curl/OpenSSL, lama)"
+        working-directory: ${{ runner.temp }}/cemu/src/android
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --console=plain --max-workers=2 \
+            2>&1 | tee "$RUNNER_TEMP/logs/cemu.log"
+          cp -v app/build/outputs/aar/app-release.aar "$GITHUB_WORKSPACE/out-aar/cemu-wiiu.aar"
+          sha256sum "$GITHUB_WORKSPACE/out-aar/cemu-wiiu.aar"
+      - uses: actions/upload-artifact@v4
+        with: { name: aar-cemu, path: out-aar/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-cemu
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # -------------------------------------------------------------------- Azahar
+  azahar:
+    name: AAR Azahar 3DS (2127.1.1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK 37 + NDK Azahar + CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" \
+            "cmake;${CMAKE_LIB}" "ndk;${NDK_AZAHAR}"
+          mkdir -p "$RUNNER_TEMP/logs" out-aar
+      - name: Clone Azahar tag 2127.1.1 + patch 3decker
+        run: |
+          set -euo pipefail
+          git clone --branch 2127.1.1 --depth 1 https://github.com/azahar-emu/azahar.git \
+            "$RUNNER_TEMP/azahar"
+          git -C "$RUNNER_TEMP/azahar" submodule update --init --recursive --depth 1
+          git -C "$RUNNER_TEMP/azahar" rev-parse HEAD | tee "$RUNNER_TEMP/logs/azahar-commit.txt"
+          git -C "$RUNNER_TEMP/azahar" apply --whitespace=nowarn \
+            "$PWD/android/3dslib/azahar-2127.1.1-3decker.patch"
+          echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/azahar/src/android/local.properties"
+      - name: Build azahar-3ds.aar
+        working-directory: ${{ runner.temp }}/azahar/src/android
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease -x verifyReleaseResources \
+            --console=plain --max-workers=2 2>&1 | tee "$RUNNER_TEMP/logs/azahar.log"
+          cp -v app/build/outputs/aar/app-release.aar "$GITHUB_WORKSPACE/out-aar/azahar-3ds.aar"
+          sha256sum "$GITHUB_WORKSPACE/out-aar/azahar-3ds.aar"
+      - uses: actions/upload-artifact@v4
+        with: { name: aar-azahar, path: out-aar/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-azahar
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------ Switch 2
+  switch2:
+    name: Generate modul Switch 2 (Asterwake + import_s2.py)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    needs: [stage]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK 36 + NDK utama + CMake terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" \
+            "cmake;${CMAKE_APP}" "cmake;${CMAKE_LIB}" "ndk;${NDK_MAIN}"
+          mkdir -p "$RUNNER_TEMP/logs"
+          echo "sdk.dir=$ANDROID_HOME" > s2/android/app/local.properties
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-packer
+          path: ${{ runner.temp }}/stage-dl
+      - name: Ekstrak stage + prefix Python Android
+        run: |
+          mkdir -p "$RUNNER_TEMP/stage-work"
+          tar -xzf "$RUNNER_TEMP/stage-dl/stage.tar.gz" -C "$RUNNER_TEMP/stage-work"
+          ls "$RUNNER_TEMP/stage-work/stage/lib" "$RUNNER_TEMP/stage-work/py/prefix/include/python3.14/Python.h"
+      - name: Thor Turnip 3 driver dari source Mesa (universal+oq+r3)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq meson bison ninja-build zip
+          pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
+          mkdir -p "$RUNNER_TEMP/thor" "$RUNNER_TEMP/logs"
+          git clone --filter=blob:none https://gitlab.freedesktop.org/mesa/mesa.git "$RUNNER_TEMP/mesa"
+          # Universal v3 (default): Mesa c5ef4bd + patch repo
+          git -C "$RUNNER_TEMP/mesa" checkout -q c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275
+          bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal"
+          ls "$RUNNER_TEMP/thor-universal/zip"
+          UNI=$(ls "$RUNNER_TEMP"/thor-universal/zip/*.zip | head -1)
+          # Oq backup: Mesa 944ddb8
+          git -C "$RUNNER_TEMP/mesa" checkout -q -f 944ddb88a181fdc2b9545e17356b00854f2f2518
+          git -C "$RUNNER_TEMP/mesa" clean -fdxq
+          sh s2/android/tools/thor-turnip/build.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-oq" oq
+          OQ="$RUNNER_TEMP/thor-oq/turnip-944ddb8-oq.zip"
+          # R3: Mesa 01638af, zip libvulkan_freedreno.so+meta.json seperti rilis
+          git -C "$RUNNER_TEMP/mesa" checkout -q -f 01638af
+          git -C "$RUNNER_TEMP/mesa" clean -fdxq
+          sh s2/android/tools/thor-turnip/build.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-r3" plain
+          R3="$RUNNER_TEMP/thor-r3/turnip-944ddb8.zip"
+          ls -l "$UNI" "$OQ" "$R3"
+          # Rebuild tidak byte-identik: SHA hasil build dimasukkan ke build.gradle (petunjuk upstream)
+          for pair in "a293f1e8f1e87556eb0965a23a7e53c140ddeeaeaae7337a61fa4e600ca0f593:$UNI" \
+                      "7b1822f42529c08ac685ecc31fe6acd85955f7a43989f70e863519eaffd92632:$OQ" \
+                      "0a2b0c3dde4a4fdc69ddb45d2e1703dd290850461a962fa29442045011d8ea73:$R3"; do
+            old=${pair%%:*}; f=${pair#*:}; new=$(sha256sum "$f" | cut -d' ' -f1)
+            echo "thor $f sha256=$new (pin lama $old)"
+            grep -rl "$old" s2/android/app/build.gradle android/app/build.gradle 2>/dev/null | while read -r g; do
+              sed -i "s/$old/$new/g" "$g"; echo "pin diperbarui di $g";
+            done || true
+          done
+          echo "THOR_ARGS=-PnxThorDriver=$UNI -PnxThorDriverOq=$OQ -PnxThorDriverR3=$R3" >> "$GITHUB_ENV"
+          sha256sum "$UNI" "$OQ" "$R3" > "$RUNNER_TEMP/logs/thor.txt"
+          cat "$RUNNER_TEMP/logs/thor.txt"
+      - name: Cek dependensi SDL Asterwake
+        run: |
+          if grep -rln "org.libsdl.app.SDLActivity" s2/android/app/src/main/java >/dev/null && \
+             ! find s2 -path "*org/libsdl/app/SDLActivity.java" | grep -q .; then
+            echo "SDLActivity dirujuk tapi sumber SDL tidak ada: unduh SDL2 resmi"
+            git clone --depth 1 --branch release-2.30.9 https://github.com/libsdl-org/SDL.git "$RUNNER_TEMP/SDL"
+            mkdir -p s2/android/app/src/main/java/org/libsdl
+            cp -r "$RUNNER_TEMP/SDL/android-project/app/src/main/java/org/libsdl/app" s2/android/app/src/main/java/org/libsdl/
+          fi
+          find s2/android/app/src/main/java -path "*libsdl*" | head
+      - name: Translator tree s2 (nxPackXlateCheck switch2)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh ninja-build
+          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" tools
+      - name: Build Asterwake play APK (Rust aarch64-linux-android)
+        working-directory: s2/android/app
+        run: |
+          set -o pipefail
+          ./gradlew apk -PnxPlay=true "-PnxPackStage=$RUNNER_TEMP/stage-work/stage" \
+            $THOR_ARGS --console=plain --max-workers=2 \
+            2>&1 | tee "$RUNNER_TEMP/logs/asterwake.log"
+          ls -l out/nxnative-android-play.apk
+      - name: Build libnxpack_s2.so (clang NDK + Python 3.14 Android)
+        run: |
+          set -euo pipefail
+          PY="$RUNNER_TEMP/stage-work/py/prefix"
+          CLANG="$ANDROID_HOME/ndk/$NDK_MAIN/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          mkdir -p android/s2lib/build
+          "$CLANG" --target=aarch64-linux-android31 -shared -fPIC -O2 -Wall \
+            "-I$PY/include/python3.14" -o android/s2lib/build/libnxpack_s2.so \
+            s2/android/ondevice/dm_pack.c "$PY/lib/libpython3.14.so" \
+            -Wl,-z,max-page-size=16384 -Wl,-soname,libnxpack_s2.so
+          ls -l android/s2lib/build/libnxpack_s2.so
+      - name: import_s2.py (5 argumen) + check_s2.py
+        run: |
+          set -euo pipefail
+          # PERINGATAN: import_s2.py menghapus folder <out> dulu (shutil.rmtree).
+          python3 android/s2lib/import_s2.py s2 \
+            s2/android/app/out/nxnative-android-play.apk \
+            s2/android/app/build/generated/source/buildConfig/release/dev/nxnative/android/BuildConfig.java \
+            android/s2lib/build/libnxpack_s2.so \
+            android/s2lib/src/main 2>&1 | tee "$RUNNER_TEMP/logs/import-s2.log"
+          python3 android/s2lib/check_s2.py
+          test -f android/s2lib/src/main/AndroidManifest.xml
+          ls android/s2lib/src/main/jniLibs/arm64-v8a/ | tee "$RUNNER_TEMP/logs/s2-libs.txt"
+          grep -c '_s2' android/s2lib/src/main/AndroidManifest.xml
+          tar -czf "$RUNNER_TEMP/s2lib-src.tar.gz" android/s2lib/src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s2lib-src
+          path: ${{ runner.temp }}/s2lib-src.tar.gz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-switch2
+          path: ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------ APK final
+  final:
+    name: Assemble APK standard + verifikasi bukti
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    needs: [stage, classic-a, classic-b, dolphin, cemu, azahar, switch2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Izin eksekusi gradlew
+        run: find . -name gradlew -exec chmod +x {} +; chmod -R u+rwX . 2>/dev/null || true
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Android cmdline-tools (cari dinamis, unduh bila tidak ada)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          mkdir -p "$ANDROID_HOME"
+          SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+      - name: SDK 36+37 + NDK utama + CMake 3.22.1/3.31.6 terkunci
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" \
+            "cmake;${CMAKE_APP}" "cmake;${CMAKE_LIB}" "ndk;${NDK_MAIN}"
+          mkdir -p "$RUNNER_TEMP/logs" bukti
+          echo "sdk.dir=$ANDROID_HOME" > android/app/local.properties
+          git rev-parse HEAD > bukti/commit.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-packer
+          path: ${{ runner.temp }}/stage-dl
+      - uses: actions/download-artifact@v4
+        with:
+          name: aar-classic-a
+          path: ${{ runner.temp }}/aar-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: aar-classic-b
+          path: ${{ runner.temp }}/aar-b
+      - uses: actions/download-artifact@v4
+        with:
+          name: aar-dolphin
+          path: ${{ runner.temp }}/aar-dolphin
+      - uses: actions/download-artifact@v4
+        with:
+          name: aar-cemu
+          path: ${{ runner.temp }}/aar-cemu
+      - uses: actions/download-artifact@v4
+        with:
+          name: aar-azahar
+          path: ${{ runner.temp }}/aar-azahar
+      - uses: actions/download-artifact@v4
+        with:
+          name: s2lib-src
+          path: ${{ runner.temp }}/s2-dl
+      - name: Pasang stage, semua AAR, dan modul Switch 2 (gagal bila ada yang hilang)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage-work"
+          tar -xzf "$RUNNER_TEMP/stage-dl/stage.tar.gz" -C "$RUNNER_TEMP/stage-work"
+          tar -xzf "$RUNNER_TEMP/s2-dl/s2lib-src.tar.gz"
+          test -f android/s2lib/src/main/AndroidManifest.xml || {
+            echo "ERROR modul Switch 2 tidak tergenerate: build standard akan senyap tanpa Switch 2"; exit 1; }
+          cp -v "$RUNNER_TEMP/aar-dolphin/dolphin-gc.aar"     android/gclib/dolphin-gc.aar
+          cp -v "$RUNNER_TEMP/aar-cemu/cemu-wiiu.aar"         android/wiiulib/cemu-wiiu.aar
+          cp -v "$RUNNER_TEMP/aar-azahar/azahar-3ds.aar"      android/3dslib/azahar-3ds.aar
+          cp -v "$RUNNER_TEMP/aar-a/libretrodroid.aar"        android/gbalib/libretrodroid.aar
+          cp -v "$RUNNER_TEMP/aar-a/radialgamepad.aar"        android/gbalib/radialgamepad.aar
+          cp -v "$RUNNER_TEMP/aar-a/gba-mgba.aar"             android/gbalib/gba-mgba.aar
+          cp -v "$RUNNER_TEMP/aar-a/nds-melonds.aar"          android/ndslib/nds-melonds.aar
+          cp -v "$RUNNER_TEMP/aar-b/libretrodroid-vulkan.aar" android/n64lib/libretrodroid-vulkan.aar
+          cp -v "$RUNNER_TEMP/aar-b/n64-mupen64plus.aar"      android/n64lib/n64-mupen64plus.aar
+          cp -v "$RUNNER_TEMP/aar-a/nes-nestopia.aar"         android/neslib/nes-nestopia.aar
+          cp -v "$RUNNER_TEMP/aar-a/snes-supafaust.aar"       android/neslib/snes-supafaust.aar
+          cp -v "$RUNNER_TEMP/aar-b/sega-blastem.aar"         android/segalib/sega-blastem.aar
+          cp -v "$RUNNER_TEMP/aar-b/ps1-swanstation.aar"      android/ps1lib/ps1-swanstation.aar
+          for f in android/gclib/dolphin-gc.aar android/wiiulib/cemu-wiiu.aar \
+                   android/3dslib/azahar-3ds.aar android/gbalib/libretrodroid.aar \
+                   android/gbalib/radialgamepad.aar android/gbalib/gba-mgba.aar \
+                   android/ndslib/nds-melonds.aar android/n64lib/libretrodroid-vulkan.aar \
+                   android/n64lib/n64-mupen64plus.aar android/neslib/nes-nestopia.aar \
+                   android/neslib/snes-supafaust.aar android/segalib/sega-blastem.aar \
+                   android/ps1lib/ps1-swanstation.aar; do
+            test -s "$f" || { echo "ERROR AAR hilang/kosong: $f (komponen akan hilang diam-diam)"; exit 1; }
+          done
+          sha256sum android/gclib/dolphin-gc.aar android/wiiulib/cemu-wiiu.aar \
+            android/3dslib/azahar-3ds.aar android/gbalib/*.aar android/ndslib/*.aar \
+            android/n64lib/*.aar android/neslib/*.aar android/segalib/*.aar \
+            android/ps1lib/*.aar | tee bukti/aar.sha256
+          ls android/s2lib/src/main/jniLibs/arm64-v8a/ | tee bukti/s2-libs.txt
+      - name: Signing (secrets pemilik fork, atau keystore unofficial sekali pakai)
+        env:
+          NX_SIGN_STORE_B64: ${{ secrets.NX_SIGN_STORE_B64 }}
+          NX_SIGN_ALIAS_IN: ${{ secrets.NX_SIGN_ALIAS }}
+          NX_SIGN_PASS_IN: ${{ secrets.NX_SIGN_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -n "$NX_SIGN_STORE_B64" ]; then
+            printf '%s' "$NX_SIGN_STORE_B64" | base64 -d > "$RUNNER_TEMP/sign.keystore"
+            echo "NX_SIGN_STORE=$RUNNER_TEMP/sign.keystore" >> "$GITHUB_ENV"
+            echo "NX_SIGN_ALIAS=$NX_SIGN_ALIAS_IN" >> "$GITHUB_ENV"
+            echo "NX_SIGN_PASS=$NX_SIGN_PASS_IN" >> "$GITHUB_ENV"
+            echo "signing=keystore dari secrets pemilik fork (bukan keystore resmi upstream)" > bukti/signing.txt
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/sign.keystore" -storepass ci-unofficial \
+              -keypass ci-unofficial -alias ci-unofficial -keyalg RSA -keysize 2048 \
+              -validity 3650 -dname "CN=3decker-NX CI unofficial, O=Jimmy x Muse, C=ID"
+            echo "NX_SIGN_STORE=$RUNNER_TEMP/sign.keystore" >> "$GITHUB_ENV"
+            echo "NX_SIGN_ALIAS=ci-unofficial" >> "$GITHUB_ENV"
+            echo "NX_SIGN_PASS=ci-unofficial" >> "$GITHUB_ENV"
+            echo "signing=UNOFFICIAL keystore sekali pakai dari runner; tidak bisa update di atas APK resmi maupun build CI berikutnya" > bukti/signing.txt
+          fi
+          cat bukti/signing.txt
+      - name: fontTools untuk make_ext_font.py
+        run: pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
+      - name: Assemble APK standard release
+        working-directory: android/app
+        run: |
+          set -o pipefail
+          ./gradlew apk -PnxApp=peanuts -PnxRelease=true -PnxFlavor=standard \
+            "-PnxVersion=$NX_VERSION" "-PnxPackStage=$RUNNER_TEMP/stage-work/stage" \
+            -PnxNextendoClientId= --console=plain --max-workers=2 \
+            2>&1 | tee "$RUNNER_TEMP/logs/final-build.log"
+          ls -l out/
+      - name: Verifikasi APK (gagal bila komponen/BuildConfig/Switch2 tidak terbukti)
+        run: |
+          set -euo pipefail
+          APK="android/app/out/3decker-nx-${NX_VERSION}.apk"
+          test -s "$APK"
+          cp -v "$APK" "bukti/3decker-nx-${NX_VERSION}-standard.apk"
+          APK="bukti/3decker-nx-${NX_VERSION}-standard.apk"
+          ls -l "$APK" | tee bukti/apk-size.txt
+          sha256sum "$APK" | tee bukti/apk.sha256
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/36.0.0/aapt2)
+          "$AAPT2" dump badging "$APK" | tee bukti/aapt2-badging.txt
+          grep -q "package: name='dev.threedecker.nx'" bukti/aapt2-badging.txt
+          grep -q "versionName='${NX_VERSION}'" bukti/aapt2-badging.txt
+          grep -qiE "(min)?sdkVersion:'31'" bukti/aapt2-badging.txt
+          grep -q "native-code: 'arm64-v8a'" bukti/aapt2-badging.txt
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" \
+            | tee bukti/apksigner.txt
+          unzip -l "$APK" > bukti/apk-listing.txt
+          grep 'lib/arm64-v8a/' bukti/apk-listing.txt | tee bukti/lib-arm64.txt
+          # .so wajib per komponen (preflight Kira B04 + README lib)
+          for so in libmgba_libretro_android.so liblibretrodroid.so \
+                    libmelondsds_libretro_android.so libmupen64plus_next_libretro_android.so \
+                    libnestopia_libretro_android.so libsupafaust_libretro_android.so \
+                    libblastem_libretro_android.so libswanstation_libretro_android.so \
+                    libpython3.14.so libnxpack.so libnxpack_s2.so; do
+            grep -q "lib/arm64-v8a/$so" bukti/apk-listing.txt || {
+              echo "ERROR .so hilang dari APK: $so"; exit 1; }
+          done
+          # Switch 2: tidak ada BuildConfig NX_S2; bukti = *_s2.so + assets/s2 + proses _s2
+          for f in assets/s2/fonts/nintendo_ext.ttf assets/s2/thor/turnip-universal.zip assets/s2/thor/turnip-oq.zip assets/s2/thor/turnip-r3.zip; do
+            grep -q "$f" bukti/apk-listing.txt || grep -qi "$(basename $f)" bukti/apk-listing.txt || {
+              echo "ERROR: file kelengkapan $f tidak ada di APK"; grep -i "thor\|nintendo_ext" bukti/apk-listing.txt || true; exit 1; }
+          done
+          grep -q 'lib/arm64-v8a/.*_s2\.so' bukti/apk-listing.txt || {
+            echo "ERROR tidak ada library *_s2.so: Switch 2 hilang diam-diam"; exit 1; }
+          grep -q 'assets/s2/' bukti/apk-listing.txt || {
+            echo "ERROR tidak ada assets/s2/: Switch 2 hilang diam-diam"; exit 1; }
+          grep '_s2' bukti/apk-listing.txt | tee bukti/s2-entries.txt
+          "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > bukti/manifest-xmltree.txt
+          grep -q '_s2' bukti/manifest-xmltree.txt || {
+            echo "ERROR proses _s2 tidak ada di manifest APK"; exit 1; }
+          # BuildConfig NX_* harus true semua (scope lengkap)
+          BC=$(find android/app/build/generated -name BuildConfig.java -path '*release*' | head -1)
+          test -n "$BC"; cp -v "$BC" bukti/BuildConfig.java
+          for f in NX_GC NX_WIIU NX_3DS NX_GBA NX_NDS NX_N64 NX_NES NX_SNES NX_SEGA NX_PS1; do
+            grep -q "$f = true" bukti/BuildConfig.java || {
+              echo "ERROR BuildConfig $f bukan true: komponen hilang diam-diam"; exit 1; }
+          done
+          grep 'NX_' bukti/BuildConfig.java | tee bukti/buildconfig-nx.txt
+          echo "VERIFIKASI LULUS: package/version/minSdk/ABI/signing, 10 BuildConfig NX_* true, .so klasik, *_s2.so + assets/s2 + proses _s2." \
+            | tee bukti/verifikasi.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-standard-${{ env.NX_VERSION }}
+          path: |
+            bukti/3decker-nx-*-standard.apk
+            bukti/apk.sha256
+            bukti/aapt2-badging.txt
+            bukti/apksigner.txt
+            bukti/buildconfig-nx.txt
+            bukti/lib-arm64.txt
+            bukti/s2-entries.txt
+            bukti/aar.sha256
+            bukti/signing.txt
+            bukti/verifikasi.txt
+            bukti/commit.txt
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-final-dan-bukti
+          path: |
+            ${{ runner.temp }}/logs/
+            bukti/
+          retention-days: 14
+          if-no-files-found: ignore
