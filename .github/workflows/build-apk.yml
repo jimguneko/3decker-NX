@@ -98,9 +98,6 @@ jobs:
           # Switch 2 butuh libnxaes.so dari s2 build.sh (mode zbic menambahkannya ke stage yang ada)
           zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" zbic \
             2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
-          # Translator harus dari tree s2 yang sama (nxPackXlateCheck menolak stale)
-          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" tools \
-            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
           # Modul _nxyaz0 untuk app final (peanuts ondevice-stage zbic)
           zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/stage-work" zbic \
             2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
@@ -706,6 +703,12 @@ jobs:
             cp -r "$RUNNER_TEMP/SDL/android-project/app/src/main/java/org/libsdl/app" s2/android/app/src/main/java/org/libsdl/
           fi
           find s2/android/app/src/main/java -path "*libsdl*" | head
+      - name: Translator tree s2 (nxPackXlateCheck switch2)
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh ninja-build
+          zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" tools
       - name: Build Asterwake play APK (Rust aarch64-linux-android)
         working-directory: s2/android/app
         run: |
@@ -874,6 +877,8 @@ jobs:
             echo "signing=UNOFFICIAL keystore sekali pakai dari runner; tidak bisa update di atas APK resmi maupun build CI berikutnya" > bukti/signing.txt
           fi
           cat bukti/signing.txt
+      - name: fontTools untuk make_ext_font.py
+        run: pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
       - name: Assemble APK standard release
         working-directory: android/app
         run: |
