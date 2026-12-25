@@ -684,7 +684,7 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_MAIN"
           ls "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
           sudo apt-get update -qq && sudo apt-get install -y -qq bison ninja-build zip glslang-tools
-          which glslangValidator && glslangValidator --version | head -1
+          which glslangValidator && glslangValidator --version | head -1 || true
           pip install --quiet "meson>=1.7" || pip3 install --quiet --break-system-packages "meson>=1.7"
           meson --version
           pip install --quiet fonttools mako || pip3 install --quiet --break-system-packages fonttools mako
@@ -695,13 +695,13 @@ jobs:
           python3 -c "import mako; print('mako', mako.__version__)"
           git clone --filter=blob:none https://gitlab.freedesktop.org/mesa/mesa.git "$RUNNER_TEMP/mesa"
           git -C "$RUNNER_TEMP/mesa" fetch --tags --force origin
-          git -C "$RUNNER_TEMP/mesa" tag -l 'mesa-26*' | tail -5
+          git -C "$RUNNER_TEMP/mesa" tag -l 'mesa-26*' | tail -5 || true
           # Universal v3 (default): Mesa c5ef4bd + patch repo
           git -C "$RUNNER_TEMP/mesa" checkout -q c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275
           bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal" || {
-            echo "=== meson-log universal ==="; cat "$RUNNER_TEMP/thor-universal/build/meson-logs/meson-log.txt" 2>/dev/null | tail -100; exit 1; }
-          ls -R "$RUNNER_TEMP/thor-universal" | head -50
-          UNI=$(find "$RUNNER_TEMP/thor-universal" -name '*.zip' | head -1)
+            echo "=== meson-log universal ==="; cat "$RUNNER_TEMP/thor-universal/build/meson-logs/meson-log.txt" 2>/dev/null | tail -100 || true; exit 1; }
+          { ls -R "$RUNNER_TEMP/thor-universal" || true; } | head -50 || true
+          UNI=$(find "$RUNNER_TEMP/thor-universal" -name '*.zip' -print -quit)
           test -n "$UNI" || { echo "ERROR: zip universal tidak ditemukan"; exit 1; }
           echo "UNI=$UNI"
           # Oq backup: Mesa 944ddb8
@@ -737,7 +737,7 @@ jobs:
             mkdir -p s2/android/app/src/main/java/org/libsdl
             cp -r "$RUNNER_TEMP/SDL/android-project/app/src/main/java/org/libsdl/app" s2/android/app/src/main/java/org/libsdl/
           fi
-          find s2/android/app/src/main/java -path "*libsdl*" | head
+          find s2/android/app/src/main/java -path "*libsdl*" | head || true
       - name: Translator tree s2 (nxPackXlateCheck switch2)
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
@@ -965,7 +965,7 @@ jobs:
           grep -q '_s2' bukti/manifest-xmltree.txt || {
             echo "ERROR proses _s2 tidak ada di manifest APK"; exit 1; }
           # BuildConfig NX_* harus true semua (scope lengkap)
-          BC=$(find android/app/build/generated -name BuildConfig.java -path '*release*' | head -1)
+          BC=$(find android/app/build/generated -name BuildConfig.java -path '*release*' -print -quit)
           test -n "$BC"; cp -v "$BC" bukti/BuildConfig.java
           for f in NX_GC NX_WIIU NX_3DS NX_GBA NX_NDS NX_N64 NX_NES NX_SNES NX_SEGA NX_PS1; do
             grep -q "$f = true" bukti/BuildConfig.java || {
