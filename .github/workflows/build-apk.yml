@@ -685,10 +685,14 @@ jobs:
           meson --version
           pip install --quiet fonttools || pip3 install --quiet --break-system-packages fonttools
           mkdir -p "$RUNNER_TEMP/thor" "$RUNNER_TEMP/logs"
+          # NDK clang++ menolak -static-libstdc++ di cross file upstream (run #22)
+          sed -i "s/, '-static-libstdc++'//g" s2/android/tools/thor-turnip/universal/build-universal.sh s2/android/tools/thor-turnip/build.sh
+          grep -rn static-libstdc s2/android/tools/thor-turnip/ || echo "static-libstdc++ bersih"
           git clone --filter=blob:none https://gitlab.freedesktop.org/mesa/mesa.git "$RUNNER_TEMP/mesa"
           # Universal v3 (default): Mesa c5ef4bd + patch repo
           git -C "$RUNNER_TEMP/mesa" checkout -q c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275
-          bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal"
+          bash s2/android/tools/thor-turnip/universal/build-universal.sh "$RUNNER_TEMP/mesa" "$RUNNER_TEMP/thor-universal" || {
+            echo "=== meson-log universal ==="; cat "$RUNNER_TEMP/thor-universal/build/meson-logs/meson-log.txt" 2>/dev/null | tail -100; exit 1; }
           ls "$RUNNER_TEMP/thor-universal/zip"
           UNI=$(ls "$RUNNER_TEMP"/thor-universal/zip/*.zip | head -1)
           # Oq backup: Mesa 944ddb8
