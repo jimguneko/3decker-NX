@@ -464,6 +464,10 @@ jobs:
           git -C "$RUNNER_TEMP/dolphin" apply --3way --whitespace=nowarn \
             "$PWD/android/gclib/dolphin-2609b-3decker.patch"
           git -C "$RUNNER_TEMP/dolphin" status --porcelain | head -50
+          # Patch mengganti nama warna jadi gc_ic_launcher_background; samakan rujukan ic_launcher.xml
+          grep -rl "@color/ic_launcher_background" "$RUNNER_TEMP/dolphin/Source/Android/app/src/main/res" | while read -r f; do
+            sed -i 's|@color/ic_launcher_background|@color/gc_ic_launcher_background|g' "$f"; echo "patched $f";
+          done || true
           echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/dolphin/Source/Android/local.properties"
           # API 2609b: File::GetUserPath(D_CONFIG_IDX), bukan GetUserConfigPath
           { grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" || true; } | while read -r f; do
