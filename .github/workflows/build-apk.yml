@@ -101,6 +101,9 @@ jobs:
           # Translator harus dari tree s2 yang sama (nxPackXlateCheck menolak stale)
           zsh s2/android/ondevice/build.sh "$RUNNER_TEMP/stage-work" tools \
             2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
+          # Modul _nxyaz0 untuk app final (peanuts ondevice-stage zbic)
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/stage-work" zbic \
+            2>&1 | tee -a "$RUNNER_TEMP/logs/stage.log"
           ls -l "$RUNNER_TEMP/stage-work/stage/lib"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libpython3.14.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libnxpack.so"
@@ -110,6 +113,7 @@ jobs:
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libzbicdec.so"
           test -f "$RUNNER_TEMP/stage-work/stage/lib/libcra.so"
           test -f "$RUNNER_TEMP/stage-work/stage/python/lib/python3.14/os.py"
+          test -f "$RUNNER_TEMP/stage-work/stage/python/lib/python3.14/lib-dynload/_nxyaz0.cpython-314-aarch64-linux-android.so"
           # prefix CPython Android ikut dikirim: libnxpack_s2.so butuh header+lib-nya
           tar -czf "$RUNNER_TEMP/stage.tar.gz" -C "$RUNNER_TEMP/stage-work" stage py/prefix
       - uses: actions/upload-artifact@v4
