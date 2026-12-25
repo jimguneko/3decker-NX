@@ -171,6 +171,9 @@ final class LogDigest {
     private static final Pattern MODULE_RX = Pattern.compile("^\\[dm\\] (?:NRO (\\S+) loaded|(\\S+): (?:reloc |gates ))", FLAGS);
     private static final Pattern MOD_MODULE_RX = Pattern.compile("^\\[dm\\] (\\S+) comes from a mod", FLAGS);
     private static final Pattern READY_RX = Pattern.compile("\\[readiness\\] [0-9A-F]{16}: (PASS|WARN|FAIL)", FLAGS);
+    // 3DECKER-NX: the standard APK on Android 12 (Readiness's android.sdk row, at 33 only there): the APK that runs Switch games on this phone (the tool's OLD_ANDROID_RX)
+    private static final Pattern OLD_ANDROID_RX = Pattern.compile("missing \\(required\\): [^;]*Android 13 or newer", FLAGS);
+    private static final Pattern MALI_GPU_RX = Pattern.compile("(?i)\\bmali\\b|\\bimmortalis\\b|\\bpowervr\\b", FLAGS);
     // 3DECKER-NX: a 32-bit game's heap region below what such games need and a fault in its translated code (the tool's A32_HEAP_RX / A32_FAULT_RX)
     private static final Pattern FILE_DAMAGED_RX = Pattern.compile("^\\[dm\\] \\[RED\\] fs: the game file .+ is damaged on this phone: ", FLAGS);   // dm/host/fs_reads.h, after the crash line
     private static final Pattern A32_HEAP_RX = Pattern.compile("^\\[dm\\] \\[RED\\] a32: the heap region is (\\d+) MB, less than", FLAGS);
@@ -184,7 +187,8 @@ final class LogDigest {
     static final Pattern HOST_LIB = Pattern.compile("nxhost|nxlaunch|dmhost|^Java_|^JNI_", FLAGS);
     static final Pattern DRIVER_LIB = Pattern.compile("(?i)vulkan|freedreno|turnip|adreno|gsl|glnext|vklayer|mali|xclipse|sgpu|^vk[A-Z]", FLAGS);
     private static final String[] REASON_NAMES = {"unknown", "exit_self", "signaled", "low_memory", "crash", "crash_native", "anr", "initialization_failure", "permission_change",
-            "excessive_resource_usage", "user_requested", "user_stopped", "dependency_died", "other", "freezer", "package_state_change", "package_updated"};
+            "excessive_resource_usage", "user_requested", "user_stopped", "dependency_died", "other", "freezer", "package_state_change", "package_updated",
+            "memory_limiter"};
 
     static boolean errorLine(String line) {
         return (line.contains("[RED]") || line.contains("FATAL") || line.contains("CRASH") || line.contains("terminating") || line.contains("Abort") || line.contains("Fatal"))
@@ -238,6 +242,7 @@ final class LogDigest {
 
     /** 3DECKER-NX: the facts' version fields (with the space after them) when the log says the game's version is none of the profile's, else "" */
     String unlisted = "";
+    String apk = "";   // 3DECKER-NX: "apk=legacy " or "apk=mali " when this phone needs that one
     String name = "";
     long bytes;
     int n;   // the line number of the last line read
@@ -314,6 +319,7 @@ final class LogDigest {
         if (line.contains("[readiness] ")) {
             Matcher m = READY_RX.matcher(line);
             if (m.find()) ready = m.group(1).toLowerCase(Locale.ROOT);
+            if (OLD_ANDROID_RX.matcher(line).find()) apk = MALI_GPU_RX.matcher(line).find() ? "apk=mali " : "apk=legacy ";
         }
     }
 
@@ -413,6 +419,7 @@ final class LogDigest {
         String st = rec.get("state");
         String d = lower(desc);
         int gpu = firstRule("driver"), oom = firstRule("oom"), fatal = firstRule("fatal"), hang = firstRule("hang");
+        if (ExitNotice.memoryLimiter(reason, desc)) reason = ExitNotice.MEMORY_LIMITER;   // 3DECKER-NX: one name for both forms (errors.tsv android=memory_limiter)
         boolean lmk = reason == R_LOW_MEMORY || d.contains("lmk") || d.contains("low memory") || d.contains("lowmemory") || d.contains("oom");
         boolean crashed = crash != null || "native".equals(st) || reason == R_CRASH_NATIVE;
         Verdict v = new Verdict();
@@ -431,6 +438,7 @@ final class LogDigest {
             if ("0".equals(rec.getOrDefault("rc", "0"))) set(v, "normal_exit", "ran and exited normally", null);
             else { set(v, "host_error", "host error", ExitNotice.HOST_ERROR); rule = fatal; }
         }
+        else if (reason == ExitNotice.MEMORY_LIMITER) { set(v, "out_of_memory", "out of memory", background ? ExitNotice.LIMIT_BG : ExitNotice.LIMIT); rule = oom; }   // 3DECKER-NX
         else if (lmk) { set(v, "out_of_memory", "out of memory", background ? ExitNotice.MEMORY_BG : ExitNotice.MEMORY); rule = oom; }
         else if (reason == R_ANR) set(v, "anr", "not responding", ExitNotice.ANR_TEXT);
         else if (reason == R_RESOURCES) set(v, "killed", "killed by Android", ExitNotice.RESOURCES);
@@ -493,11 +501,11 @@ final class LogDigest {
     /** errors.tsv's fact line for the crash (the tool's crash_fact) */
     String crashFact() {
         Crash c = crash;
-        if (c == null) return "crash sig=- fault=- access=- pc=- lr=- addr=- " + unlisted + "ready=" + ready;
+        if (c == null) return "crash sig=- fault=- access=- pc=- lr=- addr=- " + unlisted + apk + "ready=" + ready;
         String[] s = c.fields.get("sp");
         Long sp = s != null && s[0].matches("0x[0-9a-f]+") ? hex(s[0]) : null;
         return "crash sig=" + (c.sig != null ? c.sig : "-") + " fault=" + c.fault + " access=" + c.access + " pc=" + whereOf(c, "pc", sp) + " lr=" + whereOf(c, "lr", sp)
-                + " addr=" + whereOf(c, "addr", sp) + (a32Heap > 0 && a32Null ? " heap32=" + a32Heap : "") + (filesDamaged ? " files=damaged" : "") + " " + unlisted + "ready=" + ready;
+                + " addr=" + whereOf(c, "addr", sp) + (a32Heap > 0 && a32Null ? " heap32=" + a32Heap : "") + (filesDamaged ? " files=damaged" : "") + " " + unlisted + apk + "ready=" + ready;
     }
 
     static String reasonName(int reason) { return reason == ExitNotice.NONE ? "none" : reason >= 0 && reason < REASON_NAMES.length ? REASON_NAMES[reason] : String.valueOf(reason); }
@@ -523,7 +531,7 @@ final class LogDigest {
     private Errors.Error error(Verdict v, int reason, int status, boolean background) {
         if (errors.isEmpty() || v.kind.equals("stopped") || v.kind.equals("normal_exit")) return null;
         boolean crashed = v.kind.equals("crashed");
-        Errors.Error e = Errors.match(errors, crashed ? crashFact() : endFact(v.kind, v.rule, reason, status, background, unlisted));
+        Errors.Error e = Errors.match(errors, crashed ? crashFact() : endFact(v.kind, v.rule, reason, status, background, unlisted + apk));
         if (e == null) return null;
         StringBuilder t = new StringBuilder(e.id).append(": ");
         if (crashed) {

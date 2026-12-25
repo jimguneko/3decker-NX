@@ -374,8 +374,10 @@ DM_VK_ADPF_PIPELINE	developer	Graphics			text			both
 DM_VK_ADPF_SPAN	developer	Diagnostics			text			both						
 DM_VK_AFF_ALL	developer	Diagnostics			text			both						
 DM_VK_AFF_REPLAY	developer	Diagnostics			text			both						
+DM_VK_AHB_ALIAS	developer	Memory			text		0	both						
 DM_VK_ALIAS_LEARN	developer	Graphics			text			both						
 DM_VK_ASTC_TEST	developer	Diagnostics			text			both						
+DM_VK_ASTC_UNORM8	developer	Graphics			text		0	both						
 DM_VK_B2T_GRID	developer	Graphics			text			both						Large texture storage dispatch comparison
 DM_VK_B2T_MIRROR	developer	Graphics			text			both						
 DM_VK_BANDS	developer	Graphics			text			both						
@@ -415,6 +417,7 @@ DM_VK_CUBE_ALIAS	developer	Graphics			text			both
 DM_VK_CUBE_VIEW_FIX	developer	Diagnostics			text			both						
 DM_VK_DEFER_FREE	developer	Graphics			text			both						
 DM_VK_DEPTH_FEEDBACK_SPLIT	developer	Diagnostics			text			both						
+DM_VK_DEPTH_FOLLOW	developer	Graphics			text			both						
 DM_VK_DEPTH_ONLY_BLEND	developer	Graphics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
 DM_VK_DESC_LOCK	developer	Diagnostics			text		On with Qualcomm's driver before 512.800, off elsewhere	both						
 DM_VK_DEVICE_FAULT	developer	Graphics			text			both						
@@ -545,6 +548,8 @@ DM_VK_MALI_BC_DECODE	developer	Graphics			text			both
 DM_VK_MALI_BC_MIN_PX	developer	Graphics			text			both						
 DM_VK_MALI_BENCH	developer	Diagnostics			text			both						
 DM_VK_MALI_CLIP_EMU	developer	Graphics			text			both						
+DM_VK_MALI_DIRTY_OPT	developer	Graphics			text		1	both						
+DM_VK_MALI_DRV_STAMP_GUARD	developer	Graphics			text		0	both						
 DM_VK_MALI_DUP_DIAG	developer	Diagnostics			text			both						
 DM_VK_MALI_FAULT_TRACE	developer	Diagnostics			text			both						
 DM_VK_MALI_FENCE_READBACK	developer	Graphics			text			both						
@@ -552,6 +557,7 @@ DM_VK_MALI_GW_ROW_OPT	developer	Graphics			text			both
 DM_VK_MALI_GW_ROW_OPT2	developer	Graphics			text			both						
 DM_VK_MALI_HOST_CACHED	developer	Memory			text			both						
 DM_VK_MALI_INTERVAL_CACHE	developer	Memory			text			both						
+DM_VK_MALI_INVAL_BSEARCH	developer	Graphics			text		1	both						
 DM_VK_MALI_KEEP_RTVIEW	developer	Graphics			text		1 with Arm's driver, 0 with others	both						
 DM_VK_MALI_NO_AFBC	developer	Graphics			text		1 with Arm's driver, 0 with others	both						
 DM_VK_MALI_OPT_SCOPE	developer	Graphics			text			both						
@@ -566,12 +572,15 @@ DM_VK_MALI_RS_COMPUTE	developer	Graphics			text			both
 DM_VK_MALI_RS_RECOVER	developer	Graphics			text			both						
 DM_VK_MALI_STAGING	developer	Graphics			text			both						
 DM_VK_MALI_SW_CACHE	developer	Memory			text			both						
+DM_VK_MALI_SW_HASH_OPT	developer	Memory			text		0	both						
 DM_VK_MALI_TBDR_OPT	developer	Graphics			text			both						
+DM_VK_MALI_TBUF_ATOMIC_SSBO	developer	Graphics			text		1 for Hogwarts Legacy on a Mali-G925, 0 for others	both						
 DM_VK_MALI_TEX_OUTPUT	developer	Graphics			text			both						
 DM_VK_MALI_TEX_SHADOW_SYNC	developer	Graphics			text			both						
 DM_VK_MALI_UI_REQ	developer	Diagnostics			text			both						
 DM_VK_MALI_UPLOAD_ATTRIB	developer	Diagnostics			text			both						
 DM_VK_MALI_UPLOAD_OPT	developer	Graphics			text			both						
+DM_VK_MAP_ORPHANS	developer	Diagnostics			text			both						
 DM_VK_MAPS	developer	Graphics			text			both						
 DM_VK_MAPS_BUDGET	developer	Graphics			text			both						
 DM_VK_MAPS_HIST	developer	Diagnostics			text			both						
@@ -632,6 +641,7 @@ DM_VK_POOL_FB	developer	Memory			text			both
 DM_VK_POOL_SLOT_BIND	developer	Diagnostics			text			both						
 DM_VK_POWER_SAVE	developer	Graphics			text			both						
 DM_VK_PREFAULT	developer	Diagnostics			text			both						
+DM_VK_PREPARE_SLOTS	developer	Graphics			text			both						
 DM_VK_PRESENT_BY_STORAGE	developer	Graphics			text			both						
 DM_VK_PRESENT_CATCH_UP	developer	Graphics			text			both						
 DM_VK_PRESENT_DEADLINE	developer	Performance			text			both						
@@ -645,6 +655,7 @@ DM_VK_PRESENT_TL_NO_PREWAIT	developer	Performance			text			both
 DM_VK_PRESENT_TRACE	developer	Diagnostics			text			both						
 DM_VK_PRETRANSFORM	developer	Graphics			text			both						
 DM_VK_PREWARM	developer	Graphics			text		4 threads; 0 (off) with Qualcomm's driver before 512.800	both						
+DM_VK_PREWARM_COST	developer	Graphics			text			both						
 DM_VK_PREWARM_FILE	developer	Diagnostics			text			both						
 DM_VK_PREWARM_KEEP	developer	Graphics			text			both						
 DM_VK_PREWARM_MAX	developer	Graphics			text			both						
@@ -745,6 +756,7 @@ DM_VK_TBUF_GW	developer	Graphics			text			both
 DM_VK_TBUF_GW_ALL	developer	Graphics			text			both						
 DM_VK_TBUF_LOG	developer	Diagnostics			text			both						
 DM_VK_TBUF_RUNS	developer	Graphics			text			both						
+DM_VK_TBUF_SHARE	advanced	Performance	Share repeated buffers	Mortal Kombat 1 runs below 30 fps although the phone is fast. Untested: it may change how characters look.	toggle	Off=0;On=1	Off	game				01006560184E6000		
 DM_VK_TBUF_STATIC	developer	Graphics			text		1: on for every game; 0 copies every submission	both						
 DM_VK_TEST_HANG	developer	Diagnostics			text			both						
 DM_VK_TEXU_ELEM	developer	Diagnostics			text			both						
@@ -753,6 +765,7 @@ DM_VK_TEX_FOLLOW	developer	Graphics			text		1: on for every game; 0 the profile 
 DM_VK_TEX_FOLLOW_OFF	developer	Graphics			text		1: texture follow off for this game (a profile option)	both						
 DM_VK_TEX_LINGER	developer	Graphics			text			both						
 DM_VK_TEX_LINGER_FRESH	developer	Graphics			text			both						
+DM_VK_TEX_LINGER_MAX	developer	Graphics			text			both						
 DM_VK_TEX_MEMO	developer	Memory			text			both						
 DM_VK_TEX_PEEK	developer	Diagnostics			text			both						
 DM_VK_TEX_SOFT	advanced	Memory	Soft textures	the game runs out of memory; large textures lose their finest level and look a little softer	toggle	Off=0;On=1	The game's profile decides	game	Textures look slightly softer. Not measured on every game.				lmk-kill;killed;out of memory	

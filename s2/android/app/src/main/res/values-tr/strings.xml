@@ -937,6 +937,8 @@
     <string name="err_android_closed_it_without_saying">Android nedensiz kapattı. Bu çoğunlukla bellek yüzündendir: oynamadan önce diğer uygulamaları kapatmak yardımcı olabilir.</string>
     <string name="err_android_closed_it_while_it">Android, arka plandayken kapattı: telefonun belleği doldu. Kaydedilmemiş ilerleme kaybolur.</string>
     <string name="err_android_closed_it_the_phone">Android kapattı: telefonun belleği doldu. Oynamadan önce diğer uygulamaları kapatmak yardımcı olabilir.</string>
+    <string name="err_android_app_memory_limit">Android kapattı: bu uygulama, Android\'in tek bir uygulamaya izin verdiği belleği aştı. Diğer uygulamaları kapatmak yardımcı olmaz. RAM tasarrufu özelliğini aç veya çözünürlüğü düşür ve oynarken oyun hazırlama.</string>
+    <string name="err_android_app_memory_limit_bg">Android, arka plandayken kapattı; orada bir uygulamaya daha az bellek verir. Kaydedilmemiş ilerleme kaybolur. Başka bir uygulamaya geçmeden önce oyunda kaydet.</string>
     <string name="err_the_gpu_driver_stopped_responding">GPU sürücüsü yanıt vermeyi bıraktı, bu yüzden oyun kapanmak zorunda kaldı.</string>
     <string name="err_the_game_reached_something_the">Oyun, uygulamanın henüz işleyemediği bir noktaya geldi, bu yüzden durduruldu.</string>
     <string name="err_the_game_ran_into_an">Oyun bir hatayla karşılaştı ve çöktü.</string>
@@ -1256,6 +1258,7 @@
     <string name="prepare_gb_close_other_apps_then">" GB). Diğer uygulamaları kapatın, sonra Yeniden dene'ye dokunun."</string>
     <string name="prepare_times_most_likely_for_lack">" kez, büyük olasılıkla bellek yetersizliğinden (en çok şu kadar gerekir: "</string>
     <string name="prepare_was_stopped_by_android">" Android tarafından durduruldu "</string>
+    <string name="prepare_step_stopped">" durdu."</string>
     <string name="prepare_stopped_because_of_an_error">" uygulamadaki bir hata yüzünden durdu. Yeniden dene'ye dokunun. Yine durursa Ayrıntılar'da hata var."</string>
     <string name="prepare_tap_retry_if_it_stops">" Yeniden dene'ye dokunun. Yine durursa Ayrıntılar'da günlük var."</string>
     <string name="prepare_your_dump_s_shaders_are_2">" Dökümünüzün gölgelendiricileri, bu uygulamanın bu oyun sürümü için beklediği değil. Oyunu yeniden dökümlediyseniz Yeniden dene'ye dokunun."</string>

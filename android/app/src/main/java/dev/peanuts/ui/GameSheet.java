@@ -141,6 +141,9 @@ public final class GameSheet {
     /** Whether the scan knows the game (its page then has a Build area with its files) */
     boolean scanned() { return title != null; }
 
+    /** 3DECKER-NX (public issue 28): the scan found this game's files and no pack, so its page offers Build in place of Play (GamePagePort, for a game still listed) */
+    public boolean toBuild() { return title != null && title.status == LibraryScanner.Status.BUILD && title.packDir == null && title.base != null && !fileGone(); }
+
     /** The scan says this game is not supported (a page of the Build area's sentence only) */
     boolean unknown() { return title != null && title.status == LibraryScanner.Status.NO_PROFILE; }
 
@@ -1205,7 +1208,7 @@ public final class GameSheet {
         long free = SpaceEstimate.freeBytes(packVolume);
         boolean known = free > 0 && free != Long.MAX_VALUE;   // (MAX_VALUE: the volume is not known)
         String words = "Needs about " + SpaceEstimate.words(need) + (known ? ". " + SpaceEstimate.words(free) + " are free there." : ", a rough estimate.");
-        row.value(warn != null ? warn + unpack + " Build still works, but it may run out of space part way." : words + unpack);
+        row.value(warn != null ? warn + unpack.replaceFirst("^ ", "\n") + "\nBuild still works, but it may run out of space part way." : words + unpack);
         if (warn != null) row.value.setTextColor(PUi.col(a, R.color.bn_danger));
         if (known) {
             ProgressBar bar = Strip.card(a);
@@ -1226,7 +1229,8 @@ public final class GameSheet {
 
     private void quiet(boolean building, boolean nupBase) {
         boolean unsupported = chosenVersionState() == LibraryScanner.VersionState.UNSUPPORTED && !fileGone();
-        boolean any = unsupported && !building && probing == null || nupBase || PackImportUi.offered(title);
+        boolean clear = title.base != null && BuildCleanPort.offered(a, title);   // 3DECKER-NX: public issue 28
+        boolean any = unsupported && !building && probing == null || nupBase || PackImportUi.offered(title) || clear;
         if (!any) return;
         section("More ways");
         if (unsupported && !building && probing == null && title.status != LibraryScanner.Status.READY) quietWay("Build anyway", "The game may not start, may crash or may draw parts wrongly. Asks "
@@ -1243,6 +1247,8 @@ public final class GameSheet {
                     v -> PackImportUi.offer(a, Library.now(), title, chosenUpdate), "pack-in");
             imp.setEnabled(!building && probing == null);
         }
+        if (clear) quietWay("Clear this build…", "Deletes everything this game's builds made, to start from the beginning. Asks first. Your saves and your own files stay.",
+                v -> BuildCleanPort.ask(a, titleId), "trash").setEnabled(!building);
     }
 
     /** A quiet button with its reason under it, as one focusable row */
@@ -1384,8 +1390,12 @@ public final class GameSheet {
      *  come twice when the plan takes just that (UpdateFound.takesWhatItNamed), and comes when it takes another update (the newest file beside the .nup, one the
      *  profile does not know, or the one picked on the game's page: found in review). anyway: the player said Build anyway to its version */
     static void importAgain(Activity a, Library lib, LibraryScanner.Title t, CompanionPort.Item companion, Runnable started, UpdateFound.Found named, boolean anyway) {
-        View anchor = a.getWindow().getDecorView();
         if (t == null || t.base == null || !t.base.canReimport() || lib == null) return;
+        dev.nxnative.android.ApkGate.ask(a, t.titleId, () -> importAgainAsked(a, lib, t, companion, started, named, anyway));   // 3DECKER-NX: as startBuild
+    }
+
+    private static void importAgainAsked(Activity a, Library lib, LibraryScanner.Title t, CompanionPort.Item companion, Runnable started, UpdateFound.Found named, boolean anyway) {
+        View anchor = a.getWindow().getDecorView();
         if (lib.building(t.titleId)) { Haptics.play(anchor, Haptics.Word.REJECT); Toasts.makeText(a, "Building now: Builds shows how far it is.", Toast.LENGTH_LONG).show(); return; }
         Reimport.Plan p = plan(a, t);
         if (p.missing != null) { Haptics.play(anchor, Haptics.Word.REJECT); new Sheet(a).setTitle("Import again").setMessage(p.missing).setPositiveButton("OK", null).show(); return; }
@@ -1524,7 +1534,9 @@ public final class GameSheet {
      * Build, or Build anyway: for an UNSUPPORTED version (P1) this always asks first (Prepare never relaxes the check on its own any more, so without this
      * question the build would just stop and ask again from its stopped card)
      */
-    private void startBuild() {
+    private void startBuild() { if (title != null && probing == null) dev.nxnative.android.ApkGate.ask(a, titleId, this::startBuildAsked); }   // 3DECKER-NX: this phone cannot run it with this APK: said first (ApkGate)
+
+    private void startBuildAsked() {
         if (title == null || probing != null) return;   // probing: the picked update is still being read, and its version decides the request
         if (chosenVersionState() == LibraryScanner.VersionState.UNSUPPORTED) {
             askAnyway(a, title, chosenUpdate != null ? chosenUpdate.version : LibraryScanner.baseVersion(title),
@@ -1549,10 +1561,10 @@ public final class GameSheet {
             long version = up != null ? up.version : LibraryScanner.baseVersion(t);
             boolean again = differs(a, t);   // the .nup that is there does not hold what is chosen: made again first, as the page's Build and Resume do
             if (again && up != null && t.supportedBuilds.containsKey(version)) { importAgain(a, lib, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId), null); return; }   // nothing untested goes in
-            askAnyway(a, t, version, () -> {
+            dev.nxnative.android.ApkGate.ask(a, t.titleId, () -> askAnyway(a, t, version, () -> {
                 BuildWarn.answered(a, t.titleId, version);
                 if (again) importAgain(a, lib, t, CompanionPort.forTitle(Library.catalogNow(), t.titleId), null, null, true); else lib.tryAnyway(t);
-            });
+            }));
         }));
     }
 

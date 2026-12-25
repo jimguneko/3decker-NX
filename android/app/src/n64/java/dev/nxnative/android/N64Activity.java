@@ -3,19 +3,14 @@ package dev.nxnative.android;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
-import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
-import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.lifecycle.Lifecycle;
@@ -88,16 +83,7 @@ public final class N64Activity extends ComponentActivity {
     }
 
     /** A black screen while the game is read off the main thread; words on it only when that takes a moment */
-    private void waiting() {
-        TextView wait = new TextView(this);
-        wait.setTextColor(0xFFFFFFFF);
-        wait.setTextSize(18);
-        wait.setGravity(Gravity.CENTER);
-        wait.setBackgroundColor(0xFF000000);
-        wait.postDelayed(() -> wait.setText(Lang.any(this, "Reading the game files…")), 400);
-        setContentView(wait);
-        immersive();
-    }
+    private void waiting() { setContentView(RetroScreen.waiting(this)); immersive(); }
 
     /** The game's bytes are here: the Vulkan driver, then the game */
     private void prepare(byte[] rom) {
@@ -230,10 +216,7 @@ public final class N64Activity extends ComponentActivity {
         Log.i(TAG, "started a Nintendo 64 game, " + rom.length + " bytes");
     }
 
-    private boolean portrait() {
-        Configuration c = getResources().getConfiguration();
-        return c.screenHeightDp > c.screenWidthDp;
-    }
+    private boolean portrait() { return RetroScreen.portrait(this); }
 
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
@@ -253,14 +236,21 @@ public final class N64Activity extends ComponentActivity {
         view.requestRender();
     }
 
-    private void immersive() {
-        WindowInsetsController w = getWindow().getInsetsController();
-        if (w == null) return;
-        w.hide(WindowInsets.Type.systemBars());
-        w.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-    }
+    private void immersive() { RetroScreen.immersive(this); }
 
-    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); }
+    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); else letGo(); }
+
+    private final RetroKeys held = new RetroKeys();
+
+    /** The controller's buttons, cross and sticks at rest: what is let go from now on is told to another window (RetroKeys) */
+    private void letGo() {
+        if (view == null) return;
+        held.letGo(k -> view.sendKeyEvent(KeyEvent.ACTION_UP, k, 0));
+        if (!held.axesLetGo()) return;   // the on-screen stick is let go by its own touch
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, 0, 0, 0);
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0, 0, 0);
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, 0, 0, 0);
+    }
 
     /** The game file's bytes (.z64, .n64 or .v64: the core reads all three byte orders); a cartridge is 64 MB at most */
     private byte[] readGame() throws IOException {
@@ -278,7 +268,11 @@ public final class N64Activity extends ComponentActivity {
 
     private void saveBattery() {
         if (!loaded || view == null) return;
-        try { battery.write(view.serializeSRAM(false)); } catch (RuntimeException e) { Log.w(TAG, "battery save: " + e); }
+        try {
+            byte[] now = view.serializeSRAM(false);
+            boolean written = battery.write(now);
+            play.battery(now, written);
+        } catch (RuntimeException e) { Log.w(TAG, "battery save: " + e); }
     }
 
     @Override protected void onPause() {
@@ -306,11 +300,7 @@ public final class N64Activity extends ComponentActivity {
         finishAndRemoveTask();
     }
 
-    private void pauseGame(boolean on) {
-        if (view == null) return;
-        view.setRenderMode(on ? GLSurfaceView.RENDERMODE_WHEN_DIRTY : GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        view.setAudioEnabled(!on);
-    }
+    private void pauseGame(boolean on) { RetroScreen.pause(view, on); }
 
     private void menu() {
         if (menuOpen || view == null) return;
@@ -343,11 +333,7 @@ public final class N64Activity extends ComponentActivity {
 
     private void resumeAfterMenu() { menuOpen = false; if (!isFinishing()) pauseGame(false); }
 
-    private void fail(String why) {
-        if (isFinishing()) return;
-        new dev.peanuts.ui.Sheet(this).setTitle(name).setMessage(why).setPositiveButton(Lang.any(this, "OK"), (d, w) -> finish())
-                .setOnDismissListener(d -> finish()).show();
-    }
+    private void fail(String why) { RetroScreen.fail(this, name, why); }
 
     private void showPads(boolean on) {
         padsHidden = !on;
@@ -389,6 +375,7 @@ public final class N64Activity extends ComponentActivity {
                     showPads(false);
                     byController = true;
                 }
+                held.sent(e.getAction() == KeyEvent.ACTION_DOWN, retroKey(k));
                 view.sendKeyEvent(e.getAction(), retroKey(k), 0);
             }
             return true;
@@ -402,6 +389,7 @@ public final class N64Activity extends ComponentActivity {
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if (view != null && !menuOpen && (e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.getAction() == MotionEvent.ACTION_MOVE) {
+            held.axesSent();
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), 0);
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ), 0);
             view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y), 0);

@@ -42,6 +42,7 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Cause:** Telltale Tool's `.ttarch2` containers (`NCTT` / `4ATT` header followed by a `ZCTT` table of chunked Deflate streams) pack `.t3fxpack` shader blobs where each NVN control section sits beside its code area, and 24 compute shaders omit the `CS_MAGIC` header.
 - **Fix:** `shader_split.py` splits `ZCTT` chunk ranges (`ttarch2_jobs`), inflates overlapping chunk windows (`ttarch2_shaders`), and pairs each control section with its adjacent code area, accepting headerless compute code at `c - k - 4` when the control section's thread-group size (`+0x748`) is non-zero.
 - **Found on:** [The Walking Dead: The Complete First Season](../../dm/games/010029200B6AA000/README.md) 1.0.1: 70,466 shaders (69,566 pixel, 876 vertex, 24 compute) from `WDG_nx_Shaders_mem.ttarch2`.
+- **Two names for one shader:** Sam & Max: The Devil's Playhouse's map came from nxnative's reader, which writes `#TTFX@<block>+<control>` where this one writes `#TT2@<control>`. For a profile whose map has the first form this reader writes it too (`ttarch2_tag`), as the comparison with the profile is by the whole row.
 - **Check:** `dm/tools/tests/test_split_ttarch2.py`: synthetic `NCTT`/`4ATT`/`ZCTT` archive holding one graphics record and one headerless compute record, plus rejection of non-`NCTT` input.
 
 ### Diablo III's console packages
@@ -324,6 +325,27 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Cause:** the game also reads GLSLC outputs from zlib-compressed `tdpack` members of `databin/databin` and `patchbin/patchbin`. Their index has two layouts: 32-byte records that name the offset and lengths at once, and 24-byte ones with two words before them, which can also point into the `rom:/` name of a file outside the archive. A `tdpack` of textures has no GLSLC, and some outputs hold more control magic in their metadata.
 - **Fix:** `dm/gfx/tools/ssr_databin.py` (from nxnative) takes files of those two names with the index's first words, tells the layouts apart by the spacing of the first records, allows for the update's 64 KiB padding, and reads each output by its section header first. `dm/tools/tests/test_split_databin.py` (synthetic archives).
 - **Found on:** [NINJA GAIDEN 3: Razor's Edge](../../dm/games/01002AF014F4C000/README.md) 1.0.1: 306 of its 1,179 stages, by nxnative's count.
+
+### Ubisoft Anvil's GPUCODEONLY files and version 28 .forge archives
+
+- **Symptom:** the split of a game with `.forge` archives and a root `ShaderDataNVN.bin` ends with `shaders: 0 ()`, in the targeted scan and in the full one, with no `[RED]` line: no reader takes the files, and the whole-file scan finds none of its magics in them.
+- **Cause:** the shaders are in `GPUCODEONLY` blobs: a 0x10-byte header, then code areas, each followed by a `u32` and its control section (`+0x20` its length, `+0x704` the code area's; a compute one has no header). `ShaderDataNVN.bin` is such blobs, the `.forge` archives (version 28) hold more in Oodle blocks of version 3, type 10.
+- **Fix:** `dm/gfx/tools/ssr_gpucode.py`, and `forge.py` (`anvil_entries`, `anvil_blocks`) through `ssr_forge.py`, after Polar's readers. Labels are Polar's (`#GPU@…`, `#<file data id>#GPU@…`), as in the profile's `shader_map.tsv`. `dm/tools/tests/test_split_forge.py` (synthetic archives). Not run on the game's files here.
+- **Found on:** [Immortals Fenyx Rising](../../dm/games/01004A600EC0A000/README.md) 1.3.4 (reports #764, #765): the profile was imported with its tables and without the readers that made them.
+
+### Firaxis's CIVBSF shader libraries
+
+- **Symptom:** Civilization VII's split ends with no shader. Civilization VI's finds its shaders as loose GLSLC outputs, under other names than the profile's `shader_map.tsv`, so the targeted scan is dropped, every file is scanned, and Prepare says the game's shaders are not the ones the app knows.
+- **Cause:** `ShaderAutoGen_*.bs` is a `CIVBSF` library: a table of single stages (`+0x20` its offset, `+0x68` the count). Civilization VI's 0x48-byte entries lead to four platform descriptors, the fourth holding `NVBC` and a GLSLC output. Civilization VII's 0x50-byte entries lead to `{offset, length}` of a `0xff00ff00` payload with the code area, then the control section, and no GLSLC magic. Civilization VII 1.5.1 keeps Civilization VI's revision word, so the layout is told by the payloads.
+- **Fix:** `dm/gfx/tools/ssr_civbsf.py`, after Polar's reader, with its labels (`#CIVBSF@…`, `#CIVBSF@…#GLSLC@0x0`). `dm/tools/tests/test_split_civbsf.py` (synthetic libraries). Not run on the games' files here.
+- **Found on:** [Civilization VII](../../dm/games/0100C3601518C000/README.md) 1.5.1 and [Civilization VI](../../dm/games/010044500C182000/README.md) 1.2.19.
+
+### Hello Games' HGPAK archives
+
+- **Symptom:** the split reads all 99 `.pak` files of the RomFS and finds no shader.
+- **Cause:** the files are in 0x20000-byte Oodle chunks, so no shader magic shows. The first member is the manifest of names. `NMSARC.Shaders.pak` holds 21,117 `.nvb` files, each one control section and its code area. A chunk that did not compress is stored whole and is no Oodle stream.
+- **Fix:** `dm/gfx/tools/ssr_hgpak.py`, after Polar's reader, with its labels (`#NVB@…`). It decodes the manifest, and more only in a pak that names a `.nvb`; at most 256 decoded chunks are held. `dm/tools/tests/test_split_hgpak.py` (synthetic archives, no real Oodle stream). Not run on the game's files here.
+- **Found on:** [No Man's Sky](../../dm/games/0100853015E86000/README.md) 7.10.0.
 
 ### RGG Studio PARC archives and SLLZ streams
 
@@ -2316,6 +2338,14 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Cause:** Qualcomm's `subgroupSupportedStages=0x30` excludes geometry shaders. `vka_spv_subgroup_single()` (`dm/gfx/vk_android/vka_spvpatch.c`) rewrote subgroup operations for 1 lane, but left `OpCapability GroupNonUniform*` (`61..68`), the rewritten subgroup built-in variable/decorations, and its `OpEntryPoint` interface entry behind; additionally `vka_spv_gs_link()` emitted duplicate `Input` variables at `Location`s already declared in the GS module.
 - **Fix:** strip leftover `GroupNonUniform*` capabilities and dead rewritten subgroup built-in variable/decorations/entry-point interface IDs in `vka_spv_subgroup_single()`, and reuse existing `SCInput` per-vertex arrays (`gin[l]`) when `gin_sig[l] == s` in `vka_spv_gs_link()`. Verified with `spirv-val` and `dm/host/tests/t_android_spvpatch.c`.
 - **Found on:** DOOM (2016) (1.4.1, profile pending).
+
+### A literal operand keeps a dead subgroup built-in in the single-lane rewrite
+
+- **Symptom:** (Android, a stage the device has no subgroup operations for, such as the Adreno 650's fragment stage) some modules `vka_spv_subgroup_single` rewrote fail `spirv-val`: `Operand 3 of Decorate requires one of these capabilities: Kernel GroupNonUniform SubgroupBallotKHR` on `OpDecorate ... BuiltIn SubgroupLocalInvocationId`. No effect seen: the drivers tried (Turnip, Qualcomm's) accept such modules, and a stricter driver or a validation layer would refuse them.
+- **Cause:** to decide whether a rewritten built-in variable is still used, the rewrite looked at every word of each function-body instruction other than loads and access chains, literals included. A literal that equals the variable's id (an `OpCompositeExtract` index, an `OpExtInst` instruction number, a switch case) kept the variable and its decorations, while the `GroupNonUniform*` capabilities they need went, since no subgroup instruction was left.
+- **Fix:** general (`dm/gfx/vk_android/vka_spvpatch.c` `vka_spv_subgroup_single`): only id operands count, read by the grammar's operand layouts (`vka_spv_ids`), and a built-in that does stay (one copied to a function variable, say) keeps the capabilities its decoration needs. Checks: `t_android_spvpatch`, a pixel shader whose extract index equals its built-in's id and one that copies the built-in, both valid after the rewrite (both invalid before).
+- **Found on:** BALL x PIT (`010086A022444000`) (library `v-67daf7a35f16`): 165 of its 2,554 pixel shaders with subgroup operations, on a Retroid Pocket Flip 2 (Adreno 650), Peanuts Native issue #3122 (13c1ae555).
+- **Cost here (3DECKER-NX, both Switch 1 engines):** the library is not touched, so no game is prepared again. A module without such a literal comes out byte for byte as before; a changed one misses the driver's pipeline cache once and compiles again the first time it is drawn or prewarmed, only on a phone whose log line `subgroup shaders (built for …)` says `one lane` for its stage. Counted over the one Switch 1 library at hand, Mario vs. Donkey Kong: 37 of 1,085 pixel shaders with subgroup operations (of 8,053) and 1 of 3 compute ones change; `spirv-val` refuses all 38 before and none after. The Switch 2 engine (`s2/dm`) never took the variables or capabilities out, so it has nothing to fix.
 
 ### Valid compute SPIR-V rejected by Qualcomm's pipeline compiler
 

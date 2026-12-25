@@ -48,6 +48,8 @@ NOTICE = {
     'MEMORY': 'Android closed it: the phone ran out of memory. Closing other apps before playing can help.',
     'MEMORY_BG': 'Android closed it while it was in the background: the phone ran out of memory. Unsaved progress is lost.',
     'KILLED_BG': 'Android closed it while it was in the background, without saying why. This is often for memory. Unsaved progress is lost.',
+    'LIMIT': 'Android closed it: this app went over the memory Android allows one app. Closing other apps does not help. Turn on RAM saver or lower the resolution, and do not prepare a game while you play.',
+    'LIMIT_BG': 'Android closed it while it was in the background, where it allows an app less memory. Unsaved progress is lost. Save in the game before you switch to another app.',
     'KILLED': 'Android closed it without saying why. This is often for memory: closing other apps before playing can help.',
     'ANR_TEXT': 'Android closed it because it stopped responding.',
     'RESOURCES': "Android closed it for using too much of the phone's resources.",
@@ -56,6 +58,7 @@ NOTICE = {
 }
 # ApplicationExitInfo.REASON_* (as ExitNotice mirrors them)
 R_EXIT_SELF, R_SIGNALED, R_LOW_MEMORY, R_CRASH, R_CRASH_NATIVE, R_ANR, R_RESOURCES = 1, 2, 3, 4, 5, 6, 9
+R_OTHER, R_MEMORY_LIMITER = 13, 17   # 3DECKER-NX: Android 17's limit for each app (ExitNotice.memoryLimiter)
 R_USER = (10, 11, 15, 16)   # USER_REQUESTED, USER_STOPPED, PACKAGE_STATE_CHANGE, PACKAGE_UPDATED
 
 
@@ -583,6 +586,8 @@ GUEST_AS_RX = re.compile(r'^\[dm\] guest AS (0x[0-9a-f]+) \+(0x[0-9a-f]+)')
 MODULE_RX = re.compile(r'^\[dm\] (?:NRO (\S+) loaded|(\S+): (?:reloc |gates ))')
 MOD_MODULE_RX = re.compile(r'^\[dm\] (\S+) comes from a mod')
 READY_RX = re.compile(r'\[readiness\] [0-9A-F]{16}: (PASS|WARN|FAIL)')
+OLD_ANDROID_RX = re.compile(r'missing \(required\): [^;]*Android 13 or newer')   # 3DECKER-NX: Readiness.java's android.sdk row, which only the standard APK has at 33
+MALI_GPU_RX = re.compile(r'(?i)\bmali\b|\bimmortalis\b|\bpowervr\b')
 # 3DECKER-NX: a 32-bit game's heap region below what such games need (a32_host_app.c's [RED] line, only under 1,696 MB) and a fault in its translated code
 # (fault_where): with a null address both, the crash is the game's own allocation failing for lack of room below 4 GB (memory.md, reports 260/286)
 A32_HEAP_RX = re.compile(r'\[dm\] \[RED\] a32: the heap region is (\d+) MB, less than')
@@ -597,7 +602,7 @@ DRIVER_LIB = re.compile(r'(?i)vulkan|freedreno|turnip|adreno|gsl|glnext|vklayer|
 SIG_NAMES = {4: 'SIGILL', 5: 'SIGTRAP', 6: 'SIGABRT', 7: 'SIGBUS', 11: 'SIGSEGV', 14: 'SIGALRM'}
 REASON_NAMES = {-1: 'none', 0: 'unknown', 1: 'exit_self', 2: 'signaled', 3: 'low_memory', 4: 'crash', 5: 'crash_native', 6: 'anr', 7: 'initialization_failure',
                 8: 'permission_change', 9: 'excessive_resource_usage', 10: 'user_requested', 11: 'user_stopped', 12: 'dependency_died', 13: 'other', 14: 'freezer',
-                15: 'package_state_change', 16: 'package_updated'}
+                15: 'package_state_change', 16: 'package_updated', 17: 'memory_limiter'}
 
 
 def where(tok, lib, ctx, addr=False, fault='-', sp=None):
@@ -626,13 +631,13 @@ def where(tok, lib, ctx, addr=False, fault='-', sp=None):
 FILE_DAMAGED_RX = re.compile(r'^\[dm\] \[RED\] fs: the game file .+ is damaged on this phone: ')   # 3DECKER-NX: dm/host/fs_reads.h, after the crash line
 def crash_fact(c, ctx):
     """errors.tsv's fact line for a crash (c: the digest's first CRASH block, or None)"""
-    if not c: return f"crash sig=- fault=- access=- pc=- lr=- addr=- {ctx.get('unlisted', '')}ready={ctx['ready']}"
+    if not c: return f"crash sig=- fault=- access=- pc=- lr=- addr=- {ctx.get('unlisted', '')}{ctx.get('apk', '')}ready={ctx['ready']}"
     f = c['fields']
     sp = int(f['sp'][0], 16) if 'sp' in f and re.match(r'^0x[0-9a-f]+$', f['sp'][0]) else None
     w = {k: where(f[k][0], f[k][1], ctx, k == 'addr', c['fault'], sp) if k in f else '-' for k in ('pc', 'lr', 'addr')}
     heap = f" heap32={ctx['a32heap']}" if ctx.get('a32heap') and ctx.get('a32null') else ''   # only with both lines: a 32-bit null fault on a short heap
     if ctx.get('damaged'): heap += ' files=damaged'   # one of the game files read last does not match its stored hash
-    return f"crash sig={c['sig'] if c['sig'] is not None else '-'} fault={c['fault']} access={c['access']} pc={w['pc']} lr={w['lr']} addr={w['addr']}{heap} {ctx.get('unlisted', '')}ready={ctx['ready']}"
+    return f"crash sig={c['sig'] if c['sig'] is not None else '-'} fault={c['fault']} access={c['access']} pc={w['pc']} lr={w['lr']} addr={w['addr']}{heap} {ctx.get('unlisted', '')}{ctx.get('apk', '')}ready={ctx['ready']}"
 
 
 def exit_info(rec):
@@ -642,6 +647,7 @@ def exit_info(rec):
     try: status = int(rec.get('android_status', 0))
     except ValueError: status = 0
     bg = int(rec.get('android_importance', '100') or 100) > 200 if rec.get('android_importance', '').isdigit() else False
+    if reason == R_OTHER and 'MemoryLimiter' in rec.get('android_description', ''): reason = R_MEMORY_LIMITER
     return reason, status, bg
 
 
@@ -707,7 +713,7 @@ class Digest:
         self.perf = Perf()
         self.gfx = Gfx()
         self.tomb = None
-        self.ctx = {'mods': set(), 'game': set(), 'guest': None, 'ready': '-', 'a32heap': None, 'a32null': False, 'damaged': False, 'unlisted': ''}   # what errors.tsv's crash facts need from the log's other lines
+        self.ctx = {'mods': set(), 'game': set(), 'guest': None, 'ready': '-', 'a32heap': None, 'a32null': False, 'damaged': False, 'unlisted': '', 'apk': ''}   # what errors.tsv's crash facts need from the log's other lines
         self.errors = load_errors()
 
     # -- the run log
@@ -781,6 +787,7 @@ class Digest:
         if '[readiness] ' in line:
             m = READY_RX.search(line)
             if m: self.ctx['ready'] = m.group(1).lower()
+            if OLD_ANDROID_RX.search(line): self.ctx['apk'] = 'apk=mali ' if MALI_GPU_RX.search(line) else 'apk=legacy '
 
     def _hit(self, i, n, line, src):
         h = self.rule_hits.get(i)
@@ -891,6 +898,7 @@ class Digest:
         elif hang and hang['id'] == 'watchdog': v = ('hang', 'hang (watchdog)', hang['cause'], hang)
         elif st == 'host_exit':
             v = ('normal_exit', 'ran and exited normally', None, None) if rec.get('rc', '0') == '0' else ('host_error', 'host error', NOTICE['HOST_ERROR'], fatal)
+        elif reason == R_MEMORY_LIMITER: v = ('out_of_memory', 'out of memory', NOTICE['LIMIT_BG'] if bg else NOTICE['LIMIT'], oom)
         elif lmk: v = ('out_of_memory', 'out of memory', NOTICE['MEMORY_BG'] if bg else NOTICE['MEMORY'], oom)
         elif reason == R_ANR: v = ('anr', 'not responding', NOTICE['ANR_TEXT'], None)
         elif reason == R_RESOURCES: v = ('killed', 'killed by Android', NOTICE['RESOURCES'], None)
@@ -911,7 +919,7 @@ class Digest:
         if v['kind'] in ('stopped', 'normal_exit'): return None
         reason, status, bg = exit_info(rec)
         c = self.crash
-        fact = crash_fact(c, self.ctx) if v['kind'] == 'crashed' else end_fact(v['kind'], v['rule'], reason, status, bg, self.ctx['unlisted'])
+        fact = crash_fact(c, self.ctx) if v['kind'] == 'crashed' else end_fact(v['kind'], v['rule'], reason, status, bg, self.ctx['unlisted'] + self.ctx['apk'])
         e = match_error(self.errors, fact)
         if e is None: return None
         if v['kind'] == 'crashed':
@@ -1192,6 +1200,7 @@ def main(argv=None):
         print(f'log_digest: cannot read {a.log}: {e}', file=sys.stderr); return 2
     except re.error as e:
         print(f'log_digest: bad --keep regex: {e}', file=sys.stderr); return 2
+    if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')   # a Windows console's own code page has no arrow and stopped the digest
     sys.stdout.write(out)
     return 0
 

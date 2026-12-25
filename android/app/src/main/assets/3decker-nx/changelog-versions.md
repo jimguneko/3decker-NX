@@ -1,5 +1,67 @@
 # Changelog de 3decker-NX
 
+## 1.8.2 (2026-12-25)
+
+**Resumen:** 53 juegos nuevos en prueba (45 de Switch 1 y 8 de Switch 2), un arreglo para la memoria de video que se llenaba con algunos drivers de Qualcomm, los ajustes de 3DS que ahora sí se guardan y varios arreglos para juegos que se cerraban o no se preparaban.
+
+### Juegos nuevos (en prueba)
+No tenemos estos juegos: nadie los ha abierto todavía con esta app. Cuéntanos cómo te va con **Reportar este juego**.
+- **Switch 1, jugados en Android con otra app:** Pikmin 1, Pikmin 2, Persona 3 Portable, Planet of Lana, Biomutant, SIGNALIS, Shin Megami Tensei III Nocturne HD Remaster, Darkest Dungeon II, Tomb Raider: Definitive Edition, NINJA GAIDEN: Ragebound, The Witcher 3 (edición de Estados Unidos), WarioWare: Move It!, Puyo Puyo Tetris 2 y 10 más.
+- **Switch 1, solo jugados en una Mac:** Terraria, Vampire Survivors, Enter the Gungeon, Shin Megami Tensei V, Sifu, Little Nightmares, Core Keeper, Cadence of Hyrule, Theatrhythm Final Bar Line y 13 más. Pueden tardar más en prepararse.
+- **Switch 2, solo jugados en una Mac:** Cronos: The New Dawn, FATAL FRAME II, DYNASTY WARRIORS: ORIGINS, RAIDOU Remastered, DAVE THE DIVER, Hades II, Harvest Moon: Echoes of Teradea y High On Life 2.
+
+### Arreglos
+- **3DS:** los ajustes de gráficos y los demás ya se guardan. Antes volvían a su valor anterior con un aviso de error.
+- **Memoria de video con algunos drivers de Qualcomm:** la memoria que un juego ya había soltado seguía ocupada. En nuestro teléfono ya se libera. Falta confirmarlo en Demon Slayer: The Hinokami Chronicles 2 con Adreno 840, donde Android cerraba el juego a los 8-17 minutos.
+
+### Mejoras por juego (en prueba)
+- **Demon Slayer: The Hinokami Chronicles 2:** corregida una causa de cierres al azar que puede tocar a otros juegos hechos con Unreal.
+- **FINAL FANTASY VIII Remastered y L.A. Noire:** prepararlos ya no debería detenerse diciendo que faltan shaders.
+- **Mortal Kombat 11:** los escenarios deberían parpadear menos. La primera vez que sale cada uno puede ir a tirones.
+- **Naruto x Boruto Storm Connections:** empieza a 30 fps, la velocidad del juego, porque a 60 se cerraba. Puedes cambiarlo en sus ajustes.
+- **LEGO MARVEL Super Heroes:** no debería cerrarse después de guardar la primera partida. Si sigue, haz una copia de seguridad antes de borrar la partida.
+
+### Otros cambios (en prueba)
+- **Sonido:** ya no debería cortarse en un modelo vivo que pide el sonido en trozos grandes.
+- **Mando:** los juegos que solo aceptan los dos Joy-Con ahora reciben los botones de tu mando o de la pantalla.
+- **Mover la cámara deslizando:** va igual en pantallas de 60, 90, 120 o 144 Hz. Si va muy rápido, baja la sensibilidad.
+- **Android 17:** la app explica cuándo el sistema cierra un juego por memoria, y preparar usa menos memoria si el teléfono la limita.
+- **Juegos preparados con otra versión de la app:** la app revisa sus archivos al abrirlos, para que no se cierren por eso.
+- **Mods y trucos:** se aceptan más mods, y funcionan los archivos que solo tienen códigos siempre activos.
+
+### Teléfonos
+- **Versión Mali:** menos trabajo de procesador y un arreglo para los cuadros oscuros de Hogwarts Legacy en Mali-G925. No la hemos probado en un teléfono Mali.
+
+### Qué hacer al actualizar
+- Nada: tus juegos preparados y tus partidas se mantienen.
+
+## 1.8.1 (2026-12-25)
+
+**Resumen:** arreglos para juegos que no se podían preparar, pausas más cortas cuando un juego guarda, un botón para preparar un juego desde cero y avisos más claros antes de empezar.
+
+### Nuevo
+- **Borrar esta preparación:** en la página del juego, un botón borra todo lo que dejó su preparación, para empezar de nuevo. Te dice cuánto espacio libera. Tus partidas y tus archivos del juego se quedan. Para Switch 1 y Switch 2 (Switch 2, en prueba).
+- **La APK correcta, antes de esperar (en prueba):** si tu teléfono necesita la APK Legacy o la Mali, la app te lo dice antes de preparar un juego. Con la APK estándar, los juegos de Switch necesitan Android 13.
+
+- **Minecraft Dungeons** (Switch 1, versión 1.17.0.0, en prueba): ya se puede preparar. Nos lo pidieron; no tenemos el juego.
+
+### Rendimiento
+- **Pausas más cortas cuando guarda un juego de Switch 1:** la app escribe solo lo que cambió. En Mario Kart 8 Deluxe, guardar bajó de 62 a 33 milésimas de segundo en nuestro teléfono.
+- **Menos pausas la primera vez (en prueba):** 287 juegos preparan gráficos que otras personas ya encontraron. El primer inicio tarda un poco más, solo una vez. Para teléfonos con 12 GB de memoria o más.
+- **Menos espacio libre para preparar (en prueba)** algunos juegos grandes directamente desde NSP o XCI, como New Pokémon Snap, Red Dead Redemption y Age of Calamity.
+
+### Mejoras por juego (en prueba: cuéntanos cómo te va)
+- **Ya deberían terminar de prepararse:** Immortals Fenyx Rising, The Adventures of Elliot, Civilization VI, Civilization VII, No Man's Sky y Sam & Max: The Devil's Playhouse.
+- **Piden una «Actualización rápida» de unos minutos:** Kirby and the Forgotten Land y Kirby's Return to Dream Land Deluxe (cierres al cargar una fase), The Witcher 3 (una de sus dos ediciones) y Mario + Rabbids Sparks of Hope (escenas lavadas en blanco) e Immortals Fenyx Rising (suelo que desaparece). No tenemos estos juegos.
+- **Zelda: Tears of the Kingdom** (edición de Switch 2): la app ya sabe leer 68 gráficos de sus videos que antes faltaban. Falta probarlo.
+- **Mario Tennis Aces:** el público ya no debería parpadear.
+
+### Arreglos (en prueba)
+- **Partidas de Switch 2:** si un respaldo o una restauración falla, la app ahora lo dice; antes podía decir que salió bien. También avisa si un juego no pudo guardar. Restaurar es más seguro si el teléfono se apaga a la mitad.
+- **Consolas clásicas:** aviso si la partida no se pudo guardar, por ejemplo con el teléfono lleno. Los botones y las palancas del mando ya no quedan apretados al abrir el menú.
+- **Trucos:** los valores que escribes ya no se pierden si el teléfono se llena.
+- **Reportar que un juego no se preparó:** la app pregunta lo que hace falta y te dice si ya hay una versión más nueva.
+
 ## 1.8.0 (2026-12-24)
 
 **Resumen:** llegan NES, Super Nintendo, Sega y PlayStation; nueve juegos de Switch 1 que pediste; una app más ordenada, con ayuda por problema y reportes más cortos; y arreglos para juegos que se cerraban o no se preparaban.

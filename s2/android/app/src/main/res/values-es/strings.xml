@@ -948,6 +948,8 @@
     <string name="err_android_closed_it_without_saying">Android lo cerró sin decir por qué. A menudo es por la memoria: cerrar otras apps antes de jugar puede ayudar.</string>
     <string name="err_android_closed_it_while_it">Android lo cerró mientras estaba en segundo plano: el móvil se quedó sin memoria. Se pierde el progreso sin guardar.</string>
     <string name="err_android_closed_it_the_phone">Android lo cerró: el móvil se quedó sin memoria. Cerrar otras apps antes de jugar puede ayudar.</string>
+    <string name="err_android_app_memory_limit">Android lo cerró: esta app pasó la memoria que Android permite a una sola app. Cerrar otras apps no ayuda. Activa Ahorro de RAM o baja la resolución, y no prepares un juego mientras juegas.</string>
+    <string name="err_android_app_memory_limit_bg">Android lo cerró mientras estaba en segundo plano, donde permite menos memoria a una app. Se pierde el progreso sin guardar. Guarda en el juego antes de cambiar a otra app.</string>
     <string name="err_the_gpu_driver_stopped_responding">El driver de GPU dejó de responder, así que el juego tuvo que cerrarse.</string>
     <string name="err_the_game_reached_something_the">El juego llegó a algo que la app aún no puede manejar, así que se detuvo.</string>
     <string name="err_the_game_ran_into_an">El juego encontró un error y se bloqueó.</string>
@@ -1270,6 +1272,7 @@
     <string name="prepare_gb_close_other_apps_then">" GB). Cierra otras apps y toca Reintentar."</string>
     <string name="prepare_times_most_likely_for_lack">" veces, con toda probabilidad por falta de memoria (necesita hasta "</string>
     <string name="prepare_was_stopped_by_android">" fue detenido por Android "</string>
+    <string name="prepare_step_stopped">" se detuvo."</string>
     <string name="prepare_stopped_because_of_an_error">" se detuvo por un error en la app. Toca Reintentar. Si se detiene otra vez, Detalles tiene el error."</string>
     <string name="prepare_tap_retry_if_it_stops">" Toca Reintentar. Si se detiene otra vez, Detalles tiene el registro."</string>
     <string name="prepare_your_dump_s_shaders_are_2">" Los shaders de tu volcado no son los que esta app espera para esta versión del juego. Si volviste a volcar el juego, toca Reintentar."</string>
@@ -1723,4 +1726,12 @@
     <string name="tdx_untested_title">No es un juego probado</string>
     <string name="tdx_untested_body">%1$s (%2$s) no es uno de los juegos de Switch 2 para los que se hizo y probó esta app. Puede intentarlo con sus ajustes generales, pero quizá no arranque o se vea mal.</string>
     <string name="tdx_add_anyway">Importar de todos modos</string>
+    <string name="game_save_failed_full">No se pudo guardar: el almacenamiento del teléfono está lleno. Libera espacio; tu último guardado se conserva.</string>
+    <string name="game_save_failed_denied">No se pudo guardar: la app no puede escribir en la carpeta de guardado. Tu último guardado se conserva.</string>
+    <string name="game_save_failed_read_only">No se pudo guardar: el almacenamiento es de solo lectura. Tu último guardado se conserva.</string>
+    <string name="game_save_failed_other">No se pudo guardar: error de almacenamiento (errno %1$d). Tu último guardado se conserva.</string>
+    <string name="game_save_restored">Partida restaurada</string>
+    <string name="game_import_screen_changed">La partida no se importó porque la pantalla cambió. Impórtala otra vez.</string>
+    <string name="prepare_pack_not_exported">Paquete no exportado</string>
+    <string name="prepare_pack_import_screen_changed">El paquete no se importó porque la pantalla cambió. Impórtalo otra vez.</string>
 </resources>

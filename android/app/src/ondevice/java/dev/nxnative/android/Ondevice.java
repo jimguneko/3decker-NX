@@ -52,7 +52,8 @@ public final class Ondevice {
     }
 
     /** Prepare the dump (MainActivity's Add game, a game card's Prepare again): checked off the main thread, then asked before anything is written */
-    static void prepare(MainActivity a, File dump, boolean again) { if (dev.peanuts.ui.Library.queuePrepare(a, dump)) return; if (panel != null && panel.a == a) panel.picked(dump, false, null, again); }   // PEANUTS: while the library builds, its build queue takes this Prepare (issue #348)
+    static void prepare(MainActivity a, File dump, boolean again) { ApkGate.ask(a, null, () -> prepareAsked(a, dump, again)); }   // 3DECKER-NX: this phone cannot run it with this APK: said first
+    private static void prepareAsked(MainActivity a, File dump, boolean again) { if (dev.peanuts.ui.Library.queuePrepare(a, dump)) return; if (panel != null && panel.a == a) panel.picked(dump, false, null, again); }   // PEANUTS: while the library builds, its build queue takes this Prepare (issue #348)
 
     /** Shaders a delta update of this pack translates (the profile's manifest rows for the pack's older libraries, ShaderLibs.toTranslate), -1 when the manifest has none of them */
     static int deltaShaders(File packDir, String titleId) { return Pack.deltaShaders(packDir, titleId); }
@@ -143,6 +144,8 @@ public final class Ondevice {
     /** The progress card when it shows (MainActivity puts it into the game list: at its game's place, or first for a game not listed yet), else null */
     static View cardView() { return panel != null && panel.view.getVisibility() == View.VISIBLE ? panel.view : null; }
     /** The job's own Manage sheet (Forget, the deletes), from the game's ⋯ while its card is the progress card */
+    /** 3DECKER-NX: the card reads its job again (BuildCleanUi cleared a game's build, its job with it) */
+    static void reload(MainActivity a) { if (panel != null && panel.a == a) { panel.load(); panel.show(); } }
     static void manageJob(MainActivity a) { if (panel != null && panel.a == a) panel.manage(); }
     /** Whether the progress card shows this game (its dump and pack): its card in the list is then the progress card, one card per game */
     static boolean shows(Game g) {
@@ -155,7 +158,7 @@ public final class Ondevice {
         if (result != MainActivity.RESULT_OK || data == null || data.getData() == null || panel == null || panel.a != a) return true;
         String path = PathUtil.treeToPath(data.getData());
         if (path == null) a.error("That folder is not on this phone's storage (" + data.getData() + ").");
-        else panel.picked(new File(path), false, null);
+        else ApkGate.ask(a, null, () -> { if (panel != null && panel.a == a) panel.picked(new File(path), false, null); });
         return true;
     }
 
@@ -761,7 +764,8 @@ public final class Ondevice {
             String missing = Profile.missing(job.titleId(), job.name());
             if (missing != null) { a.error(missing); return; }   // the button is hidden then; a click queued before it was is answered the same way
             if (a.needAccess(job.dump())) return;
-            startService(job);
+            Job j = job;
+            ApkGate.ask(a, j.titleId(), () -> { if (job == j) startService(j); });
         }
 
         void play() {
@@ -867,7 +871,7 @@ public final class Ondevice {
                     Job.deleteTree(j.splitScan(a));   // the split's kept scan results, in the app's own storage
                     j.deleteResults(a);   // the shaders step's results, in the app's own storage
                     h.post(() -> {
-                        wait.dismiss();
+                        SaveUi.closed(a, wait);
                         Job.remember(a, null);
                         job = null;
                         show();

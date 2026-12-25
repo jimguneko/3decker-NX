@@ -106,6 +106,10 @@ class LauncherDigest(unittest.TestCase):
     def test_memory_and_android_kills(self):
         _, v = self.same(start() + frames(1) + ['[dm] [RED] mmap: out of memory'], RUN, LOW_MEMORY, 0, bg=True)
         self.assertEqual(v[:2], ['out_of_memory', 'oom-line'])
+        for r, d_ in ((13, 'MemoryLimiter:AnonSwap'), (17, None)):   # 3DECKER-NX: Android 17's limit for each app
+            for bg in (False, True):
+                _, v = self.same(start() + frames(1), RUN, r, 0, d_, bg=bg)
+                self.assertEqual(v[0], 'out_of_memory')
         _, v = self.same(start() + frames(1), RUN, SIGNALED, 9, 'killed by lmkd')
         self.assertEqual(v, ['out_of_memory', '-', '-', '-'])          # no line says why: no likely cause, no link
         _, v = self.same(start() + frames(1), RUN, SIGNALED, 9)
@@ -263,6 +267,26 @@ class LauncherDigest(unittest.TestCase):
         py, _ = self.same([x.replace(': PASS;', ': FAIL;') for x in start()] + frames(1) + CRASH, RUN + 'state=native\n', CRASH_NATIVE, 11)
         self.assertTrue(py['-- error'][1].startswith('  crash-try-anyway: '))
 
+    def test_errors_standard_apk_on_android_12(self):
+        """3DECKER-NX: reports 756, 769, 771: the standard APK on Android 12 after Try anyway: the notice names the APK to get, whether the host ended the run or it crashed;
+        elsewhere the same FATAL line is the driver's"""
+        def ready(gpu, sdk, missing):
+            return [f'[nxlaunch] [readiness] 01008FE00E2F6000: FAIL; {gpu}/unknown, Vulkan 1.4.368; RAM 11.0 GiB, Android SDK {sdk}; missing (required): {missing}; the player chose Try anyway'
+                    if '[readiness] ' in x else x for x in start()]
+        old, adreno, mali = 'Android 13 or newer, Vulkan 1.3 loader', 'Adreno (TM) 725', 'Mali-G78'
+        fatal = ['[dm] [RED] vk: Vulkan instance 1.1: the replay needs 1.3', '[dm] FATAL Vulkan did not start on this phone: Vulkan instance 1.1: the replay needs 1.3']
+        null = ['[dm] CRASH sig=11 addr=0 pc=0 lr=0x6eb4764ee8 (libnxhost.so+0x5dcee8) sp=0x6ea3dfb710']
+        native = RUN + 'state=native\n'
+        self.assertTrue(any('[readiness] ' in x for x in start()))
+        for head, lines, rec, reason, status, want in ((ready(adreno, 32, old), fatal, RUN, 1, 43, 'needs-legacy-apk'), (ready(mali, 31, old), fatal, RUN, 1, 43, 'needs-mali-apk'),
+                                                       (ready(adreno, 32, old), fatal, RUN, NONE, 0, 'needs-legacy-apk'),
+                                                       (ready(adreno, 32, old), null, native, CRASH_NATIVE, 11, 'needs-legacy-apk'),
+                                                       (ready(adreno, 34, 'Vulkan 1.3 GPU driver'), fatal, RUN, 1, 43, 'vulkan-start'),
+                                                       (ready(adreno, 34, 'Vulkan 1.3 GPU driver'), null, native, CRASH_NATIVE, 11, 'crash-try-anyway')):
+            with self.subTest(want=want, reason=reason):
+                py, _ = self.same(head + lines, rec, reason, status)
+                self.assertTrue(py['-- error'][1].startswith(f'  {want}: '), py['-- error'])
+
     def test_errors_untested_version(self):
         """3DECKER-NX: a game started in a version the profile does not list (reports 489, 498): the notice names the version to add; without the line, as before"""
         line = '[nxlaunch] version not supported: runs 0 (base); this app supports 1.9.589692'   # RunVersionsJvmTest has the same line
@@ -285,6 +309,8 @@ class LauncherDigest(unittest.TestCase):
     def test_errors_ends(self):
         lost = ['[dm] [RED] vk: VK_ERROR_DEVICE_LOST in vkQueueSubmit']
         self.assertTrue(self.error(lost, RUN, 1, 0)[1].startswith('  gpu-lost: '))
+        self.assertTrue(self.error([], RUN, 13, 0, desc='MemoryLimiter:AnonSwap')[1].startswith('  oom-app-limit: '))   # 3DECKER-NX
+        self.assertTrue(self.error([], RUN, 17, 0, bg=True)[1].startswith('  oom-app-limit-background: '))
         self.assertTrue(self.error([], RUN, LOW_MEMORY, 0)[1].startswith('  oom-android: '))
         self.assertTrue(self.error([], RUN, LOW_MEMORY, 0, bg=True)[1].startswith('  oom-background: '))
         self.assertTrue(self.error([], RUN, SIGNALED, 9)[1].startswith('  killed-unknown: '))

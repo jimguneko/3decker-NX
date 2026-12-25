@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>   // PEANUTS: getenv/atoi (vka_red_repeat)
 #include "../nvn/nvn_obj.h"
+#include "../nvn/nvn_syncrec.h"
 #include "../nvn/nvn_progsnap.h"   // vka_dstate.pown: the queue's own copies of the programs it binds
 #include "../../host/dm.h"
 #include "vka_fmtlist.h"
@@ -172,6 +173,7 @@ static inline void vka_fp_back(uint64_t was) { vka_fp_leave(was); }
 int vka_fp_guest(void);
 uint32_t vka_tbuf_align(uint32_t texel);   // 3DECKER-NX: the offset a texel buffer view of texel-byte elements must be a multiple of (vka_dev.c)
 int vka_ok(void);
+void vka_need_up(void);   // 3DECKER-NX: vka_init for a game that draws through NVN: without a device the run ends with its reason in the log (vka_need.h)
 struct AHardwareBuffer *vka_gl_ahb(uint64_t serial);   // PEANUTS: the AHardwareBuffer of an NVN texture made from a GL texture, acquired (the caller releases it); NULL for others (vka_gl.c)
 uint32_t vka_mem_type(uint32_t bits, VkMemoryPropertyFlags want, VkMemoryPropertyFlags avoid);
 VkResult vka_submit(VkCommandBuffer cb, uint64_t signal, uint32_t nwait, const VkSemaphore *wait, const uint64_t *wait_vals, const VkPipelineStageFlags *stages, VkSemaphore bin_signal);
@@ -329,6 +331,7 @@ typedef struct vka_img {
     uint8_t gl_ahb;          // PEANUTS: the image of a GL texture's AHardwareBuffer, imported (vka_tex.c img_create_gl, vka_gl.c): GL draws its content
     uint64_t last_frame;
     uint64_t wr_last; uint32_t wr_run;   // PEANUTS: the newest frame of a GPU write (0 = none) and its run of close written frames (vktl_gpu_wrote): whether the game draws it again (vktl_gpu_redrawn)
+    uint8_t zkept;           // 3DECKER-NX, from peanuts-native #3755: a depth target vka_tex_depth_follow has noted since the image was made
     uint64_t linger;         // PEANUTS: the frame a GPU-drawn image's last texture object was finalized in, kept for one of the same storage and shape (vka_tex.c linger_*); 0 = not lingering
     uint64_t pool_frame;     // the last prune that found a live texture pool slot naming it (vka_tex_prune_locked): shaders may read it through the pool, so it is in use
     uint64_t last_fence;
@@ -466,6 +469,7 @@ void vka_tex_bc_sync_queue_full(vka_img *im);   // PEANUTS
 // Before a write is recorded into im (an attachment, a clear, a copy destination, a storage image): a zero-shared image gets memory of its own, cleared (vka_tex.c img_own).
 // Call it before taking a view of im for the write. Any thread that records (takes the table lock); no render pass may be open in cb unless upload batches are on
 void vka_tex_own(vka_img *im, VkCommandBuffer cb);
+void vka_tex_depth_follow(VkCommandBuffer cb, vka_img *im);   // 3DECKER-NX, from peanuts-native #3755: a small depth target whose storage another image drew into since starts at the far value; no pass open (vka_tex.c, DM_VK_DEPTH_FOLLOW)
 void vka_lrz_touch(VkCommandBuffer cb, vka_img *cur, int loads, int mode);   // PEANUTS: Adreno LRZ across depth buffers (vka_tex.c, DM_VK_LRZ_TOUCH)
 // Before a copy out of im, or into its texture level dst_level (-1: a copy out of it): a soft texture (vka_soft.h) the game copies from, or into at its finest level, is made
 // whole again from its storage and stays whole (vka_tex.c soft_harden). Any thread that records; no render pass may be open in cb unless upload batches are on

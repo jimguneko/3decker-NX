@@ -419,7 +419,7 @@ class ErrorCatalogue(unittest.TestCase):
         for r in self.rows:
             with self.subTest(id=r['id']):
                 self.assertRegex(r['id'], r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$')
-                self.assertRegex(r['when'], r'^\^(?:crash|end) ', 'a row matches a crash fact or an end fact')
+                self.assertRegex(r['when'], r'^\^(?:(?:crash|end) |\(\?:crash \|end kind=)', 'a row matches a crash fact or an end fact')
                 for k in ('cause', 'player', 'do'):
                     self.assertTrue(r[k].endswith('.'), f'{k} must be one sentence ending with a period')
                     self.assertLessEqual(len(r[k]), 160, f'{k} is short')
@@ -428,6 +428,9 @@ class ErrorCatalogue(unittest.TestCase):
     def test_every_row_is_reached(self):
         """each row is the first match of at least one fact, so no row hides behind an earlier one"""
         facts = {
+            'needs-legacy-apk': 'crash sig=11 fault=maperr access=read pc=zero lr=host:libnxhost.so addr=null apk=legacy ready=fail',
+            'needs-mali-apk': 'end kind=host_fatal rule=vulkan-start android=exit_self status=43 apk=mali bg=0',
+            'vulkan-start': 'end kind=host_fatal rule=vulkan-start android=exit_self status=43 bg=0',
             'crash-mod': 'crash sig=11 fault=- access=- pc=game:main lr=mod:subsdk9 addr=null ready=pass',
             'crash-try-anyway': 'crash sig=11 fault=- access=- pc=game:main lr=game:main addr=null ready=fail',
             'crash-untested-version': 'crash sig=11 fault=- access=- pc=game:main lr=game:main addr=null version="0 (base)" supported="1.9.589692" ready=pass',
@@ -451,6 +454,8 @@ class ErrorCatalogue(unittest.TestCase):
             'gpu-hang': 'end kind=driver_lost rule=gpu-hang android=exit_self status=0 bg=0',
             'app-crash': 'end kind=java_crash rule=java-crash android=crash status=0 bg=0',
             'hang': 'end kind=hang rule=watchdog android=exit_self status=142 bg=0',
+            'oom-app-limit-background': 'end kind=out_of_memory rule=- android=memory_limiter status=0 bg=1',
+            'oom-app-limit': 'end kind=out_of_memory rule=- android=memory_limiter status=0 bg=0',
             'oom-background': 'end kind=out_of_memory rule=- android=low_memory status=0 bg=1',
             'oom-android': 'end kind=out_of_memory rule=- android=low_memory status=0 bg=0',
             'oom-alloc': 'end kind=out_of_memory rule=scudo-oom android=crash_native status=6 bg=0',
@@ -489,9 +494,12 @@ class ErrorCatalogue(unittest.TestCase):
         e = of(f'end kind=host_error rule=- android=exit_self status=1 {v}bg=0')
         self.assertEqual((e['id'], e['do']), ('untested-version', 'This app supports version 1.9.589692 of the game. Add that version, then go to the game\'s page › Build › Prepare again.'))
         for want, fact in (('untested-version', f'end kind=host_fatal rule=game-abort android=crash_native status=6 {v}bg=0'),
+                           ('pack-mismatch', 'end kind=host_fatal rule=profile-mismatch android=exit_self status=1 bg=0'),   # 3DECKER-NX
                            ('untested-version', f'end kind=host_fatal rule=missing-symbol android=crash_native status=6 {v}bg=0'),
                            ('files-missing', f'end kind=host_fatal rule=fatal-open android=crash_native status=6 {v}bg=0'),
                            ('address-space', f'end kind=host_fatal rule=guest-block android=crash_native status=6 {v}bg=0'),
+                           ('oom-app-limit-background', f'end kind=out_of_memory rule=- android=memory_limiter status=0 {v}bg=1'),
+                           ('oom-app-limit', f'end kind=out_of_memory rule=- android=memory_limiter status=0 {v}bg=0'),
                            ('oom-background', f'end kind=out_of_memory rule=- android=low_memory status=0 {v}bg=1'),
                            ('oom-android', f'end kind=out_of_memory rule=- android=low_memory status=0 {v}bg=0'),
                            ('gpu-lost', f'end kind=driver_lost rule=device-lost android=exit_self status=0 {v}bg=0'),
@@ -511,7 +519,7 @@ class ErrorCatalogue(unittest.TestCase):
         for lang in ('es', 'pt'):
             t = dict(x.split('\t', 1) for x in (REPO / f'android/app/src/main/assets/3decker-nx/i18n/{lang}.tsv').read_text(encoding='utf-8').split('\n') if '\t' in x and x[0] != '#')
             for r in self.rows:
-                if 'untested-version' not in r['id']: continue
+                if 'untested-version' not in r['id'] and r['id'] not in ('needs-legacy-apk', 'needs-mali-apk', 'vulkan-start'): continue
                 for k in ('cause', 'player', 'do'):
                     en = re.sub(r'\{\d\}', '{}', r[k])
                     self.assertIn(en, t, lang)

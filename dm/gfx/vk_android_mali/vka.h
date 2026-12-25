@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>   // PEANUTS: getenv/atoi (vka_red_repeat)
 #include "../nvn/nvn_obj.h"
+#include "../nvn/nvn_syncrec.h"
 #include "../nvn/nvn_progsnap.h"   // vka_dstate.pown: the queue's own copies of the programs it binds (3DECKER-NX: as the standard tree, 8909cf097; first audit C-2)
 #include "../../host/dm.h"
 #include "vka_fmtlist.h"
@@ -137,6 +138,7 @@ typedef struct {
     // memu: NVN2 task and mesh draws drawn through compute (vka_memu.c): by default where the device lacks meshShader or taskShader, DM_VK_MESH_EMU=1 on any device, =0
     // never (restart). cs_groups: maxComputeWorkGroupCount[0]
     int memu; uint32_t cs_groups;
+    int astc_mode;                                  // 3DECKER-NX: VK_EXT_astc_decode_mode is on (DM_VK_ASTC_UNORM8=1): vka_astcmode.h
     int comp_ctl;                                   // PEANUTS: VK_EXT_image_compression_control is on: an image with a raw-bits view is made uncompressed (vka_tex.c img_create)
     int fb_loop;                                    // PEANUTS: VK_EXT_attachment_feedback_loop_layout + _dynamic_state are on (DM_VK_FB_LOOP=0 leaves them off): a draw sampling its own attachment says so (vka_draw.c)
     int gl_ahb;                                     // PEANUTS: VK_ANDROID_external_memory_android_hardware_buffer is on: a game that imports EGL shares GL textures with NVN (vka_gl.c)
@@ -191,6 +193,7 @@ void vka_signal_failed(uint64_t signal);   // a failed submission's timeline val
 static inline void vka_fp_back(uint64_t was) { vka_fp_leave(was); }
 int vka_fp_guest(void);
 int vka_ok(void);
+void vka_need_up(void);   // 3DECKER-NX: vka_init for a game that draws through NVN: without a device the run ends with its reason in the log (vka_need.h)
 PFN_vkGetInstanceProcAddr vka_gipa(void);
 void vka_fb_forget_view(VkImageView v);   // M10B-2: invalidate conventional VkFramebuffers referencing a destroyed view
 struct AHardwareBuffer *vka_gl_ahb(uint64_t serial);   // PEANUTS: the AHardwareBuffer of an NVN texture made from a GL texture, acquired (the caller releases it); NULL for others (vka_gl.c)
@@ -381,6 +384,7 @@ typedef struct vka_img {
     uint8_t gl_ahb;          // PEANUTS: the image of a GL texture's AHardwareBuffer, imported (vka_tex.c img_create_gl, vka_gl.c): GL draws its content
     uint64_t last_frame;
     uint64_t wr_last; uint32_t wr_run;   // PEANUTS: the newest frame of a GPU write (0 = none) and its run of close written frames (vktl_gpu_wrote): whether the game draws it again (vktl_gpu_redrawn) (3DECKER-NX: d6c53de08)
+    uint8_t zkept;           // 3DECKER-NX, from peanuts-native #3755: a depth target vka_tex_depth_follow has noted since the image was made
     uint64_t linger;         // PEANUTS: the frame a GPU-drawn image's last texture object was finalized in, kept for one of the same storage and shape (vka_tex.c linger_*); 0 = not lingering
     uint64_t pool_frame;     // the last prune that found a live texture pool slot naming it (vka_tex_prune_locked): shaders may read it through the pool, so it is in use
     uint64_t last_fence;
@@ -546,6 +550,7 @@ void vka_tex_redo_img(vka_img *im);   // PEANUTS: mark texture for re-upload and
 // Before a write is recorded into im (an attachment, a clear, a copy destination, a storage image): a zero-shared image gets memory of its own, cleared (vka_tex.c img_own).
 // Call it before taking a view of im for the write. Any thread that records (takes the table lock); no render pass may be open in cb unless upload batches are on
 void vka_tex_own(vka_img *im, VkCommandBuffer cb);
+void vka_tex_depth_follow(VkCommandBuffer cb, vka_img *im);   // 3DECKER-NX, from peanuts-native #3755: a small depth target whose storage another image drew into since starts at the far value; no pass open (vka_tex.c, DM_VK_DEPTH_FOLLOW)
 void vka_lrz_touch(VkCommandBuffer cb, vka_img *cur, int loads, int mode);   // PEANUTS: Adreno LRZ across depth buffers (vka_tex.c, DM_VK_LRZ_TOUCH)
 // Before a copy out of im, or into its texture level dst_level (-1: a copy out of it): a soft texture (vka_soft.h) the game copies from, or into at its finest level, is made
 // whole again from its storage and stays whole (vka_tex.c soft_harden). Any thread that records; no render pass may be open in cb unless upload batches are on

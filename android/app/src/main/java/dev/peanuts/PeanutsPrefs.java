@@ -103,6 +103,10 @@ public final class PeanutsPrefs {
         return dev.peanuts.folders.FolderList.home(gameDirs(c), gameFile == null ? null : gameFile.getAbsolutePath());
     }
 
+    /** 3DECKER-NX: a .nup this app's importer wrote, by its path, size and time (Clear this build deletes only such a one: a file put there by the player is not in it) */
+    public static void nupMade(Context c, File nup) { of(c).edit().putString("nup_made:" + nup.getAbsolutePath(), nup.length() + ":" + nup.lastModified()).apply(); }
+    public static boolean isNupMade(Context c, File nup) { return nup.isFile() && (nup.length() + ":" + nup.lastModified()).equals(of(c).getString("nup_made:" + nup.getAbsolutePath(), null)); }
+
     /** Settings › Library › Space › Load NSP / XCI directly: false (default in 0.1.10) = import to .nup; true = build and play uncompressed NSP/XCI directly without a .nup copy */
     public static boolean directNsp(Context c) { return of(c).getBoolean("direct_nsp", false); }
     /** 3DECKER-NX: a tap on a game's tile plays it (Settings › Library › Tap a game to play it); off, the default: it opens the game's page, where Play is. Mirrored
@@ -321,9 +325,7 @@ public final class PeanutsPrefs {
     public static void seasonIcon(Context c, boolean on) { of(c).edit().putBoolean("tdx_season_icon", on).apply(); }
     public static int seasonPreview(Context c) { return of(c).getInt("tdx_season_preview", 0); }
     public static void seasonPreview(Context c, int v) { of(c).edit().putInt("tdx_season_preview", v).apply(); }
-    /** The day (Season.day) New Year's fireworks last played when the app opened, and the year whose countdown card was hidden */
-    public static int seasonFireworksDay(Context c) { return of(c).getInt("tdx_season_fireworks_day", 0); }
-    public static void seasonFireworksDay(Context c, int v) { of(c).edit().putInt("tdx_season_fireworks_day", v).apply(); }
+    /** The year whose countdown card was hidden */
     public static int seasonCountdownHidden(Context c) { return of(c).getInt("tdx_season_countdown_hidden", 0); }
     public static void seasonCountdownHidden(Context c, int year) { of(c).edit().putInt("tdx_season_countdown_hidden", year).apply(); }
     /** The splash theme last set (Seasonal.splash), so it is only written when it changes */

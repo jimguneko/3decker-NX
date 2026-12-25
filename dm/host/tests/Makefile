@@ -96,14 +96,22 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture 
 	$(B)/t_aac_asc
 	$(B)/t_android_devalloc
 	$(B)/t_android_mali_onelane
+	$(B)/t_android_mali_tbufssbo
+	$(B)/t_android_mali_ivlist
+	$(B)/t_android_mali_edges
+	$(B)/t_android_mali_bindmemo
+	$(B)/t_android_mali_ahbplan
+	$(B)/t_android_mali_astcmode
 	$(B)/t_android_vprange
 	$(B)/t_android_linger   # PEANUTS
+	$(B)/t_android_depthfollow   # 3DECKER-NX: small depth targets over one storage (vka_depthfollow.h)
 	$(B)/t_android_texown
 # PEANUTS(upstream-candidate): the NVN1 first-sample storage test joins the run
 	$(B)/t_android_texcontent
 	$(B)/t_android_texfollow
 	$(B)/t_android_mapbudget
 	$(B)/t_android_psogate
+	$(B)/t_android_pwcost
 # PEANUTS: the preparing step guard (vka_psoguard.h)
 	$(B)/t_android_psoguard
 	$(B)/t_android_psocrash   # 3DECKER-NX: the pipelines a driver crashed on (vka_psocrash.h)
@@ -145,6 +153,7 @@ run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture 
 # PEANUTS: uncompressed SPARSE plain-pool tracking and 2D_ARRAY mip mirroring (profile sparse_plain_all)
 	$(B)/t_android_sparse_plain
 	$(B)/t_nvn_levelof
+	$(B)/t_nvn_syncrec
 	$(B)/t_android_pckeep
 	$(B)/t_android_pwlist
 	$(B)/t_android_fmtlist
@@ -587,7 +596,7 @@ coverage:
 	@$(call cov_export,$(B)/cov)
 # PEANUTS(upstream-candidate): t_android_texcontent joins the list below
 # The Android host's pure parts (dm/host/android): resampler, channel map, SPS size, MediaCodec picture layouts; gamepad / touch / sensor mapping
-run: $(B)/t_android_av $(B)/t_android_input $(B)/t_android_shlib $(B)/t_android_spvpatch $(B)/t_android_imgmem $(B)/t_android_zshare $(B)/t_android_texlimit $(B)/t_android_livemap $(B)/t_android_smap $(B)/t_android_mapbudget $(B)/t_android_psogate $(B)/t_android_psoguard $(B)/t_android_psocrash $(B)/t_android_ppcover $(B)/t_android_wbfollow $(B)/t_android_pckeep $(B)/t_android_pwlist $(B)/t_android_fmtlist $(B)/t_android_place $(B)/t_android_ovl $(B)/t_android_pace $(B)/t_android_skipwarn $(B)/t_android_gmem $(B)/t_android_fpenv $(B)/t_android_soft $(B)/t_android_qsched $(B)/t_android_poolslot $(B)/t_android_prepass $(B)/t_android_tlsig $(B)/t_android_texown $(B)/t_android_texcontent $(B)/t_android_gbar $(B)/t_android_memu $(B)/t_android_auto $(B)/t_android_dgate $(B)/t_android_presentpin $(B)/t_android_glattr $(B)/t_android_imgdecl $(B)/t_android_dynsrc   # PEANUTS: t_android_glattr, t_android_imgdecl $(B)/t_android_compwake
+run: $(B)/t_android_av $(B)/t_android_input $(B)/t_android_shlib $(B)/t_android_spvpatch $(B)/t_android_imgmem $(B)/t_android_zshare $(B)/t_android_texlimit $(B)/t_android_livemap $(B)/t_android_smap $(B)/t_android_mapbudget $(B)/t_android_psogate $(B)/t_android_psoguard $(B)/t_android_psocrash $(B)/t_android_pwcost $(B)/t_android_ppcover $(B)/t_android_wbfollow $(B)/t_android_pckeep $(B)/t_android_pwlist $(B)/t_android_fmtlist $(B)/t_android_place $(B)/t_android_ovl $(B)/t_android_pace $(B)/t_android_skipwarn $(B)/t_android_gmem $(B)/t_android_fpenv $(B)/t_android_soft $(B)/t_android_qsched $(B)/t_android_poolslot $(B)/t_android_prepass $(B)/t_android_tlsig $(B)/t_android_texown $(B)/t_android_texcontent $(B)/t_android_gbar $(B)/t_android_memu $(B)/t_android_auto $(B)/t_android_dgate $(B)/t_android_presentpin $(B)/t_android_glattr $(B)/t_android_imgdecl $(B)/t_android_dynsrc   # PEANUTS: t_android_glattr, t_android_imgdecl $(B)/t_android_compwake
 $(B)/t_android_av: t_android_av.c ../android/av_android.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. $(WEAK_HOST) -o $@ t_android_av.c
 # plat/movie_avc_android.c on Linux against a stand-in MediaCodec (stub_media/): the measured H.264 reorder bound
@@ -637,6 +646,9 @@ $(B)/t_android_devalloc: t_android_devalloc.c $(VKA)/vka_devalloc.h | $(B)
 run: $(B)/t_android_linger   # PEANUTS (a prerequisite of run; its line in the recipe above runs it)
 $(B)/t_android_linger: t_android_linger.c $(VKA)/vka_linger.h | $(B)   # PEANUTS
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_linger.c
+run: $(B)/t_android_depthfollow   # 3DECKER-NX
+$(B)/t_android_depthfollow: t_android_depthfollow.c $(VKA)/vka_depthfollow.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_depthfollow.c
 $(B)/t_android_texown: t_android_texown.c $(VKA)/vka_texown.h ../../gfx/nvn/nvn_hmap.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_texown.c
 # PEANUTS(upstream-candidate): which texture first used as a sample takes its content from its storage (vka_texcontent.h; vka_tex.c storage_sampled_content)
@@ -688,6 +700,30 @@ run: $(B)/t_hle_note
 run: $(B)/t_android_mali_onelane
 $(B)/t_android_mali_onelane: t_android_mali_onelane.c ../../gfx/vk_android_mali/vka_spvpatch.c ../../gfx/vk_android_mali/vka_spvpatch.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_mali_onelane.c ../../gfx/vk_android_mali/vka_spvpatch.c
+# 3DECKER-NX: the Mali replay's DM_VK_MALI_TBUF_ATOMIC_SSBO (vk_android_mali/vka_spvpatch.c): atomics on a storage texel buffer through a storage buffer
+run: $(B)/t_android_mali_tbufssbo
+$(B)/t_android_mali_tbufssbo: t_android_mali_tbufssbo.c ../../gfx/vk_android_mali/vka_spvpatch.c ../../gfx/vk_android_mali/vka_spvpatch.h ../../gfx/vk_android_mali/vka_psosync.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_mali_tbufssbo.c ../../gfx/vk_android_mali/vka_spvpatch.c
+# 3DECKER-NX: the Mali replay's DM_VK_ASTC_UNORM8 (vk_android_mali/vka_astcmode.h)
+run: $(B)/t_android_mali_astcmode
+$(B)/t_android_mali_astcmode: t_android_mali_astcmode.c ../../gfx/vk_android_mali/vka_astcmode.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_mali_astcmode.c
+# 3DECKER-NX: the Mali copy mode's list of copied ranges, its invalidation by binary search (vk_android_mali/vka_ivlist.h)
+run: $(B)/t_android_mali_ivlist
+$(B)/t_android_mali_ivlist: t_android_mali_ivlist.c ../../gfx/vk_android_mali/vka_ivlist.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_mali_ivlist.c
+# 3DECKER-NX: a tracked texture's shared edge pages, the quick answer against the full one (vk_android_mali/vka_edges.h)
+run: $(B)/t_android_mali_edges
+$(B)/t_android_mali_edges: t_android_mali_edges.c ../../gfx/vk_android_mali/vka_edges.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_mali_edges.c
+# 3DECKER-NX: what a draw binds: the stamp guard and the slot form (vk_android_mali/vka_bindmemo.h)
+run: $(B)/t_android_mali_bindmemo
+$(B)/t_android_mali_bindmemo: t_android_mali_bindmemo.c ../../gfx/vk_android_mali/vka_bindmemo.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_mali_bindmemo.c
+# 3DECKER-NX: DM_VK_AHB_ALIAS's account of what is aliased (vk_android_mali/vka_ahbplan.h)
+run: $(B)/t_android_mali_ahbplan
+$(B)/t_android_mali_ahbplan: t_android_mali_ahbplan.c ../../gfx/vk_android_mali/vka_ahbplan.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_android_mali_ahbplan.c
 # PEANUTS: empty-pool command memory grants share a chunk per command buffer, each after the last recording (nvn_cmdarena.h; hle_nvn.c cmdarena_grant, #807)
 $(B)/t_nvn_cmdarena: t_nvn_cmdarena.c ../../gfx/nvn/nvn_cmdarena.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_cmdarena.c
@@ -732,6 +768,11 @@ run: $(B)/t_android_cmdhandle
 $(B)/t_nvn_levelof: t_nvn_levelof.c ../../gfx/nvn/nvn_tex.c ../../gfx/nvn/nvn_tex.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -fsanitize=address,undefined -I.. -o $@ t_nvn_levelof.c ../../gfx/nvn/nvn_tex.c
 run: $(B)/t_nvn_levelof
+
+# A sync fenced in a command list that was not submitted yet (nvn_syncrec.h; hle_nvn.c nvnSyncWait)
+$(B)/t_nvn_syncrec: t_nvn_syncrec.c ../../gfx/nvn/nvn_syncrec.h ../../gfx/nvn/nvn_obj.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I../../gfx/nvn/include -o $@ t_nvn_syncrec.c -lpthread
+run: $(B)/t_nvn_syncrec
 # The background pipeline compiles' gate: slots by MemAvailable and the maps' headroom, the frame's compiles before prewarm's and the optimizer's (vka_psogate.h; vka_pso.c gate_enter)
 # A tracked texture the GPU wrote follows the CPU's writes again once its copy-back into the storage has run (vka_wbfollow.h; vka_tex.c, the prepare's scan)
 $(B)/t_android_wbfollow: t_android_wbfollow.c $(VKA)/vka_wbfollow.h | $(B)
@@ -752,6 +793,9 @@ run: $(B)/t_android_raw32
 $(B)/t_android_sparse_plain: t_android_sparse_plain.c $(VKA)/vka_sparse_plain.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_sparse_plain.c
 run: $(B)/t_android_sparse_plain
+# 3DECKER-NX: the prewarm records' compile costs, the costliest first (vka_pwcost.h)
+$(B)/t_android_pwcost: t_android_pwcost.c $(VKA)/vka_pwcost.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_pwcost.c
 $(B)/t_android_psogate: t_android_psogate.c $(VKA)/vka_psogate.h | $(B)
 	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function -fsanitize=address,undefined -I.. -o $@ t_android_psogate.c
 # Automatic defaults by driver: the rules and the "[auto]" log line (vka_auto.h; vka_dev.c auto_log)
@@ -858,6 +902,10 @@ $(B)/t_android_gbmove: t_android_gbmove.c $(VKA)/vka_gbmove.h | $(B)
 .PHONY: android-gbmove
 android-gbmove: $(B)/t_android_gbmove
 	$(B)/t_android_gbmove
+# 3DECKER-NX: which CPU maps left behind by the driver after vkFreeMemory the host unmaps (vka_orphan.h; vka_mem.c orphan_drop)
+run: $(B)/t_android_orphan
+$(B)/t_android_orphan: t_android_orphan.c $(VKA)/vka_orphan.h $(VKA)/vka_mapbudget.h | $(B)
+	$(CLANG) -O1 -g -Wall -Werror -o $@ t_android_orphan.c
 # PEANUTS end
 # PEANUTS begin: the resolution scale's arithmetic (vka_resscale.h; vka_tex.c vka_resscale.inc, DM_RES_SCALE): the factor, image sizes, rectangles, the table of
 # shapes kept at 1x and the scan of a module for the translator's scale code. Built with run; android-resscale builds and runs it

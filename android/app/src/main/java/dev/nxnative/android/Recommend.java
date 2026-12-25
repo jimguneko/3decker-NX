@@ -176,7 +176,7 @@ final class Recommend {
     /**
      * Facts of the phone's own driver from GLES, for matching before any readiness check has run on it (a fresh install, or every start with a DM_VK_DRIVER line):
      * the GPU vendor's Vulkan ID from GL_VENDOR, and on Qualcomm's own driver, whose GL_VERSION carries "V@&lt;minor&gt;.&lt;patch&gt;" as its Vulkan driverVersion does
-     * (512.&lt;minor&gt;.&lt;patch&gt;), driver.id 8 and that version; Mesa on an Adreno (Freedreno, Turnip's sibling) driver.id 13; Arm's own driver.id 9. "" for a vendor not
+     * (512.&lt;minor&gt;.&lt;patch&gt;), driver.id 8 and that version; Mesa on an Adreno (Freedreno, Turnip's sibling) driver.id 18, Turnip's; Arm's own driver.id 9. "" for a vendor not
      * known here. The readiness check's own answer replaces them (Prefs.rememberFacts)
      */
     static String glFacts(String vendor, String version) {
@@ -185,7 +185,7 @@ final class Recommend {
         if (id == 0) return "";
         StringBuilder s = new StringBuilder("gpu.vendor=0x").append(Long.toHexString(id)).append('\n');
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("V@0*(\\d+)\\.(\\d+)").matcher(ver);
-        if (ver.contains("Mesa")) { if (id == 0x5143) s.append("driver.id=13\n"); }
+        if (ver.contains("Mesa")) { if (id == 0x5143) s.append("driver.id=18\n"); }
         else if (id == 0x5143 && m.find()) {
             long minor = Long.parseLong(m.group(1)), patch = Long.parseLong(m.group(2));
             if (minor < 1024 && patch < 4096) s.append("driver.id=8\ndriver.version=0x").append(Long.toHexString(0x80000000L | minor << 12 | patch)).append('\n');
@@ -215,8 +215,9 @@ final class Recommend {
     static boolean bool(String v, boolean dflt) { return "on".equals(v) ? true : "off".equals(v) ? false : dflt; }
     static String onOff(boolean on) { return on ? "on" : "off"; }
 
-    /** A frame rate cap value as the launcher stores it: a limited game's PACE_CAPS value (60 is 0), else FPS_CAPS'; null for none */
+    /** A frame rate cap value as the launcher stores it: a limited game's PACE_CAPS value (60 is 0, own is Game owned), else FPS_CAPS'; null for none */
     static Integer cap(String v, boolean limited) {
+        if (limited && "own".equals(v)) return -2;   // 3DECKER-NX: FrameRateCaps.GAME_OWNED, as capName reads it back (dm/games/README.md offers it; it was refused)
         if (limited) { int i = index(PACE, v); return i < 0 ? null : i == 0 ? 0 : Integer.parseInt(v); }
         int i = index(CAPS, v);
         return i < 0 ? null : i == 0 ? 0 : Integer.parseInt(v);

@@ -937,6 +937,8 @@
     <string name="err_android_closed_it_without_saying">Android hat es ohne Angabe eines Grundes geschlossen. Oft liegt es am Speicher: Andere Apps vor dem Spielen zu schließen kann helfen.</string>
     <string name="err_android_closed_it_while_it">Android hat es im Hintergrund geschlossen: Dem Handy ging der Speicher aus. Nicht gespeicherter Fortschritt geht verloren.</string>
     <string name="err_android_closed_it_the_phone">Android hat es geschlossen: Dem Handy ging der Speicher aus. Andere Apps vor dem Spielen zu schließen kann helfen.</string>
+    <string name="err_android_app_memory_limit">Android hat es geschlossen: Diese App hat mehr Speicher belegt, als Android einer einzelnen App erlaubt. Andere Apps zu schließen hilft nicht. Schalte den RAM-Sparer ein oder senke die Auflösung, und bereite kein Spiel vor, während du spielst.</string>
+    <string name="err_android_app_memory_limit_bg">Android hat es im Hintergrund geschlossen, wo es einer App weniger Speicher erlaubt. Nicht gespeicherter Fortschritt geht verloren. Speichere im Spiel, bevor du zu einer anderen App wechselst.</string>
     <string name="err_the_gpu_driver_stopped_responding">Der GPU-Treiber hat nicht mehr reagiert, daher musste das Spiel geschlossen werden.</string>
     <string name="err_the_game_reached_something_the">Das Spiel hat etwas erreicht, das die App noch nicht verarbeiten kann, daher wurde es gestoppt.</string>
     <string name="err_the_game_ran_into_an">Im Spiel ist ein Fehler aufgetreten und es ist abgestürzt.</string>
@@ -1256,6 +1258,7 @@
     <string name="prepare_gb_close_other_apps_then">" GB). Schließe andere Apps und tippe dann auf „Wiederholen“."</string>
     <string name="prepare_times_most_likely_for_lack">" Mal, höchstwahrscheinlich wegen Speichermangel (es braucht bis zu "</string>
     <string name="prepare_was_stopped_by_android">" wurde von Android gestoppt "</string>
+    <string name="prepare_step_stopped">" wurde gestoppt."</string>
     <string name="prepare_stopped_because_of_an_error">" wurde wegen eines Fehlers in der App gestoppt. Tippe auf „Wiederholen“. Wenn es erneut stoppt, enthält „Details“ den Fehler."</string>
     <string name="prepare_tap_retry_if_it_stops">" Tippe auf „Wiederholen“. Wenn es erneut stoppt, enthält „Details“ das Log."</string>
     <string name="prepare_your_dump_s_shaders_are_2">" Die Shader deines Dumps sind nicht die, die diese App für diese Spielversion erwartet. Wenn du das Spiel erneut gedumpt hast, tippe auf „Wiederholen“."</string>

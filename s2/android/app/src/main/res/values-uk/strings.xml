@@ -947,6 +947,8 @@
     <string name="err_android_closed_it_without_saying">Android закрив її без зазначення причини. Часто це трапляється через нестачу пам\'яті: закриття інших додатків перед грою може допомогти.</string>
     <string name="err_android_closed_it_while_it">Android закрив її, поки вона була у фоновому режимі: на телефоні закінчилася пам\'ять. Незбережений прогрес втрачено.</string>
     <string name="err_android_closed_it_the_phone">Android закрив її: на телефоні закінчилася пам\'ять. Закриття інших додатків перед грою може допомогти.</string>
+    <string name="err_android_app_memory_limit">Android закрив її: цей додаток перевищив пам\'ять, яку Android дозволяє одному додатку. Закривати інші додатки не допоможе. Увімкніть «Економія ОЗП» або знизьте роздільну здатність і не готуйте гру під час гри.</string>
+    <string name="err_android_app_memory_limit_bg">Android закрив її у фоновому режимі, де дозволяє додатку менше пам\'яті. Незбережений прогрес втрачено. Збережіться в грі, перш ніж переходити до іншого додатка.</string>
     <string name="err_the_gpu_driver_stopped_responding">Драйвер GPU перестав відповідати, тому гру довелося закрити.</string>
     <string name="err_the_game_reached_something_the">Гра дійшла до інструкції або виклику, які додаток ще не вміє обробляти, тому її було зупинено.</string>
     <string name="err_the_game_ran_into_an">У грі сталася помилка, і вона аварійно завершилася.</string>
@@ -1272,6 +1274,7 @@
     <string name="prepare_gb_close_other_apps_then">" ГБ). Закрийте інші додатки, а потім натисніть «Повторити»."</string>
     <string name="prepare_times_most_likely_for_lack">" разів, найімовірніше через брак пам'яті (потрібно до "</string>
     <string name="prepare_was_stopped_by_android">" — процес було зупинено системою Android "</string>
+    <string name="prepare_step_stopped">" — зупинено."</string>
     <string name="prepare_stopped_because_of_an_error">" — зупинено через помилку в додатку. Натисніть «Повторити». Якщо зупиниться знову, текст помилки є в «Деталях»."</string>
     <string name="prepare_tap_retry_if_it_stops">" Натисніть «Повторити». Якщо зупиниться знову, лог є в «Деталях»."</string>
     <string name="prepare_your_dump_s_shaders_are_2">" Шейдери у вашому дампі не відповідають тим, які додаток очікує для цієї версії гри. Якщо ви зробили дамп повторно, натисніть «Повторити»."</string>

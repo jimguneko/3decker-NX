@@ -111,7 +111,6 @@ What games find on a console of their own: its keys, its firmware, its language 
 What each screen shows, where the companion goes, and when the screen stays on.	O que cada tela mostra, onde fica a tela complementar e quando a tela fica ligada.
 Who plays, and the Miis and amiibo games can use.	Quem joga, e os Miis e amiibo que os jogos podem usar.
 How the app looks and feels, its pop-ups, its in-game panel, and its updates.	A aparência e a sensação do app, seus avisos, seu painel no jogo e suas atualizações.
-Checks for this device, the log, and answers to common questions.	Testes para este aparelho, o log e respostas para dúvidas comuns.
 The app, the games in it and the people who made it.	O app, os jogos nele e as pessoas que o fizeram.
 For testing and for adb. Leave these as they are unless you were asked to change one. To hide notices while you play, use App › Extras › Smooth Experience.	Para testes e para adb. Deixe como está, a menos que peçam para você mudar algo. Para esconder avisos enquanto joga, use App › Extras › Experiência fluida.
 Choose a screen to go to its settings.	Escolha uma tela para ir às configurações dela.
@@ -146,7 +145,6 @@ In-game panel	Painel no jogo
 Updates	Atualizações
 Extras	Extras
 Testing	Testes
-Questions and logs	Dúvidas e logs
 Checks	Verificações
 PC	PC
 # Settings: rows
@@ -262,7 +260,7 @@ Always use the GPU's tile memory (gmem): faster in some games, may draw wrong	Us
 Skip the sorting pass (nobin): fixes some flicker, slower in busy scenes	Pular a etapa de ordenação (nobin): corrige algumas piscadas, mais lento em cenas pesadas
 No image compression (noubwc): fixes blocky or striped textures, uses more memory	Sem compressão de imagens (noubwc): corrige texturas com blocos ou listras, usa mais memória
 No early depth test (nolrz): fixes missing or flickering objects, slower	Sem teste de profundidade antecipado (nolrz): corrige objetos que somem ou piscam, mais lento
-Try another mode only when this game draws wrong or flickers with Turnip. It applies from the next start and only to this game. An advanced line you wrote yourself (TU_DEBUG in env.txt) still wins.	Tente outro modo só quando este jogo desenhar errado ou piscar com o Turnip. Vale a partir do próximo início e só para este jogo. Uma linha avançada escrita por você (TU_DEBUG no env.txt) continua valendo por cima.
+Try another mode only when this game draws wrong or flickers with Turnip. The last one, Measure and pick, is for games that run slowly. It applies from the next start and only to this game. An advanced line you wrote yourself (TU_DEBUG in env.txt) still wins.	Tente outro modo só quando este jogo desenhar errado ou piscar com o Turnip. O último, Medir e escolher, é para jogos que rodam devagar. Vale a partir do próximo início e só para este jogo. Uma linha avançada escrita por você (TU_DEBUG no env.txt) continua valendo por cima.
 Turnip render mode · {}	Modo de renderização do Turnip · {}
 For this game only. Default follows Settings.	Só para este jogo. O padrão segue as Configurações.
 Game language	Idioma do jogo
@@ -475,9 +473,7 @@ This release has no notes.	Esta versão não tem notas.
 Allow installs	Permitir instalações
 Open the download page	Abrir a página de download
 No browser	Nenhum navegador
-Website	Site
 Thanks to everyone who tested a game on their device and wrote what they saw.	Obrigado a todos que testaram um jogo no seu aparelho e escreveram o que viram.
-Plays your own Switch games natively on this device. A fork of Peanuts Native by igawa6, davdxpx and the Peanuts Native contributors (GPL-3.0), with changes by 3decker and from Cherry Native.	Roda seus próprios jogos de Switch nativamente neste aparelho. Um fork do Peanuts Native de igawa6, davdxpx e dos colaboradores do Peanuts Native (GPL-3.0), com mudanças do 3decker e do Cherry Native.
 You can leave this page. The download goes on while the app is open.	Você pode sair desta página. O download continua enquanto o app estiver aberto.
 The notes could not be shown. They are on the release page.	Não foi possível mostrar as notas. Elas estão na página da versão.
 Save to a folder	Salvar numa pasta
@@ -489,7 +485,6 @@ Got it	Entendi
 Open	Abrir
 Add games folder	Adicionar pasta de jogos
 All consoles	Todos os consoles
-Games of every console in one list	Jogos de todos os consoles numa lista
 FAQ	FAQ
 Settings (X)	Configurações (X)
 # Settings: row descriptions (seen on the pages)
@@ -498,7 +493,6 @@ Advanced and testing	Avançado e testes
 Asks when there are two or more users	Pergunta quando há dois ou mais usuários
 Bottom screen, Games without a companion, Swap screens and Match main screen brightness are for a second screen built into the device. This phone has none.	Tela de baixo, Jogos sem tela complementar, Trocar telas e Igualar o brilho da tela principal são para uma segunda tela embutida no aparelho. Este celular não tem.
 Change picture	Trocar imagem
-Checks, log and answers	Testes, log e respostas
 Companion, TV and rotation	Tela complementar, TV e rotação
 Firmware and keys should be the same version.	Firmware e chaves devem ser da mesma versão.
 For every game. A game's own settings come first.	Para todos os jogos. As configurações próprias de um jogo vêm primeiro.
@@ -676,6 +670,8 @@ Your own values stay: change any setting below.	Seus próprios valores ficam: mu
 Zoom to fill	Zoom para preencher
 The game's .nup was made without its update, and a .nup is used as it is. With the game's NSP or XCI in your folders, open the game page and tap Import again under More ways: the .nup is made again with the update in it.	O .nup do jogo foi feito sem a atualização, e um .nup é usado como está. Com o NSP ou XCI do jogo nas suas pastas, abra a página do jogo e toque em Importar de novo em Mais opções: o .nup é refeito com a atualização dentro.
 Slow motion fix	Correção de câmera lenta
+Crowd fix	Correção da torcida
+Keeps the spectators from vanishing or flickering during a match. Untested. Turn it off if something else is drawn wrong.	Evita que a torcida suma ou pisque durante uma partida. Em teste. Desligue se algo mais for desenhado errado.
 Turns texture follow off for this game, so it keeps 60 fps instead of slowing down after a few minutes or from the second match. Restart the game to apply.	Desliga o acompanhamento de texturas neste jogo, para manter 60 fps em vez de ficar lento após alguns minutos ou a partir da segunda partida. Reinicie o jogo para aplicar.
 Split buffer fix	Correção de buffers partidos
 Copies buffer textures whose memory lies in several pieces one piece at a time, so meshes and characters that read them are not left without data. Untested. Restart the game to apply.	Copia por partes as texturas de buffer cuja memória está em vários pedaços, para que as malhas e os personagens que as leem não fiquem sem dados. Não testado. Reinicie o jogo para aplicar.
@@ -880,7 +876,6 @@ Target frame rate	FPS alvo
 Add game	Adicionar jogo
 Allow All files access	Permitir acesso a todos os arquivos
 Automatic: the game follows the phone's rotation, portrait too	Automático: o jogo segue a rotação do celular, inclusive retrato
-Based on nxnative by seedds. LSFG from Eden (GPL-3.0).	Baseado no nxnative de seedds. LSFG do Eden (GPL-3.0).
 Build not finished	Preparação não terminada
 Build unfinished	Preparação incompleta
 Cannot use this NSP	Não é possível usar este NSP
@@ -947,7 +942,6 @@ This file is not an NSP (it has no NSP header), although its name ends in .nsp. 
 This is not an NSP Box package: it has no content metadata. Only the plain NSPs that NSP Box writes are read.	Este não é um pacote do NSP Box: não tem metadados de conteúdo. Só são lidos os NSPs simples que o NSP Box gera.
 Games of every console	Jogos de todos os consoles
 Looking for games…	Procurando jogos…
-No GameCube, Wii, Wii U or 3DS games yet. Open the console from Home and add the folder with your games; they show here. Switch games are on Home.	Ainda não há jogos de GameCube, Wii, Wii U ou 3DS. Abra o console no Início e adicione a pasta com seus jogos; eles aparecem aqui. Os jogos de Switch ficam no Início.
 It has no shaders for this app version yet. Build makes them.	Ainda não tem shaders para esta versão do app. Preparar os cria.
 Its shaders are from an earlier app version. The game plays with them until they are updated.	Os shaders são de uma versão anterior do app. O jogo roda com eles até serem atualizados.
 Its shaders were made from another version of the app's list for this game. Build makes them again.	Os shaders foram feitos com outra versão da lista do app para este jogo. Preparar os cria de novo.
@@ -2242,7 +2236,6 @@ This zip cannot be read.	Não dá para ler este zip.
 It was made for a newer version of 3decker-NX.	Foi feito para uma versão mais nova do 3decker-NX.
 Its skin.json is not a skin's description.	O skin.json dele não é a descrição de uma skin.
 This file is not a skin: a skin is a .zip with pictures of the controls.	Este arquivo não é uma skin: uma skin é um .zip com imagens dos controles.
-All notices	Todos os avisos
 Cemu (SSimco's Android port)	Cemu (port para Android do SSimco)
 Every amiibo's name, use and picture	Nome, uso e imagem de cada amiibo
 From Eden and lsfg-vk	Do Eden e do lsfg-vk
@@ -2254,7 +2247,6 @@ Some fixes, adapted	Algumas correções, adaptadas
 The Miis' colours and face layout	As cores e o layout do rosto dos Miis
 The companions' runtime	O runtime dos companions
 The font games fall back to	A fonte reserva dos jogos
-This app's license notice	O aviso de licença deste app
 Unpacks the Mii parts' textures	Descompacta as texturas das partes dos Miis
 Unpacks the shader library	Descompacta a biblioteca de shaders
 All	Todos
@@ -2879,7 +2871,6 @@ Keys, firmware and the clock	Chaves, firmware e o relógio
 Keys, firmware, language and the clock	Chaves, firmware, idioma e o relógio
 Look, feel and updates	Aparência, sensação e atualizações
 Needs	Precisa
-Getting started, checks, the log, answers and feedback	Como começar, verificações, log, respostas e sugestões
 Reverse	Invertido
 The app, credits and licenses	O app, créditos e licenças
 The app, its games, credits, licenses and circuits lit	O app, seus jogos, créditos, licenças e circuitos acesos
@@ -3259,7 +3250,6 @@ Lower to 30 fps	Baixar para 30 fps
 Frame rate cap: 30 fps	Limite de fps: 30 fps
 Compare drivers: this run is done. Close the game to go on.	Comparar drivers: este teste terminou. Feche o jogo para continuar.
 How did {} run?	Como {} rodou?
-A report helps others with your phone, and helps recommend settings for it. It opens GitHub's form; nothing is sent until you send it there.	Um relatório ajuda outras pessoas com seu celular e ajuda a recomendar configurações para ele. Abre o formulário do GitHub; nada é enviado até você enviar lá.
 It ran well: report it	Rodou bem: reportar
 It had problems: report them	Teve problemas: reportar
 Don't ask again	Não perguntar de novo
@@ -3277,8 +3267,6 @@ Another driver can be faster or fix a wrong picture: try Compare drivers on the 
 Handheld: lighter and cooler. Docked: sharper, up to 1080p.	Portátil: mais leve e mais frio. Na TV: mais nítido, até 1080p.
 On: smoother motion. Costs: a little input delay.	Ativado: movimento mais fluido. Custo: um pouco de atraso nos comandos.
 Report {} on GitHub	Reportar {} no GitHub
-It works: share the driver and settings	Funciona: compartilhe o driver e as configurações
-So others with the same phone can use them	Para outros com o mesmo celular usarem
 A problem: it crashes, draws wrong or runs slowly	Um problema: fecha, mostra errado ou roda lento
 Attach its log there (Share log… on this page)	Anexe o log lá (Compartilhar log… nesta página)
 30 fps: cooler, and the battery lasts longer.	30 fps: mais frio, e a bateria dura mais.
@@ -3316,7 +3304,6 @@ For entry-level phones: games start at a lower resolution scale (0.75x, or 0.5x 
 Off, on in Light mode	Desligado, ligado no Modo leve
 Send the developer an idea for the app: a new option, a change or a fix, with no account. Your phone's model and GPU go with it, and ideas are public on GitHub.	Envie ao desenvolvedor uma ideia para o app: uma opção nova, uma mudança ou uma correção, sem conta. O modelo e a GPU do seu celular vão junto, e as ideias são públicas no GitHub.
 Opens the help page in the app's language: answers to common questions, and a way to ask the developer.	Abre a página de ajuda no idioma do app: respostas a perguntas comuns e um jeito de perguntar ao desenvolvedor.
-Opens the table of which games work, and on which GPUs, built from players' reports.	Abre a tabela de quais jogos funcionam, e em quais GPUs, feita com os relatos da comunidade.
 While it charges, Game Booster's "Pause USB PD charging" runs the phone from the charger without heating the battery.	Enquanto carrega, o "Pausar carregamento USB PD" do Game Booster faz o celular funcionar pelo carregador sem esquentar a bateria.
 Battery mode is on in the phone's game panel: this game runs at 30 fps, cooler and longer on the battery.	O modo Bateria está ativado no painel de jogos do celular: este jogo roda a 30 fps, mais frio e com mais bateria.
 Another GPU driver than last time: it prepares this game's shaders again, so the first minutes may stutter. It gets smoother as you play.	Driver de GPU diferente da última vez: ele prepara os shaders deste jogo de novo, então os primeiros minutos podem engasgar. Fica mais fluido conforme você joga.
@@ -3418,7 +3405,6 @@ A Switch 2 game	Um jogo de Switch 2
 {} is a Nintendo Switch 2 game ({}). Switch 2 games run on the Switch 2 side of this app: add it there.	{} é um jogo de Nintendo Switch 2 ({}). Jogos de Switch 2 rodam na parte Switch 2 deste app: adicione lá.
 Add on Switch 2	Adicionar no Switch 2
 No profile yet	Sem perfil ainda
-{} ({}) does not have a profile in 3decker-NX yet, so it cannot be played for now. You can ask for it in Settings › Help › Request a game.	{} ({}) ainda não tem perfil no 3decker-NX, então não dá para jogar por enquanto. Você pode pedir em Configurações › Ajuda › Pedir um jogo.
 Add it from a game folder	Adicione a partir de uma pasta de jogos
 {} is read from a game folder, with your console's prod.keys: add the folder that holds it in Settings › Library › Add folder.	{} é lido de uma pasta de jogos, com as prod.keys do seu console: adicione a pasta que o contém em Configurações › Biblioteca › Adicionar pasta.
 {} is read from a game folder, with your console's prod.keys: the app finds the game in it and prepares it. Add {} as a game folder?	{} é lido de uma pasta de jogos, com as prod.keys do seu console: o app encontra o jogo nela e o prepara. Adicionar {} como pasta de jogos?
@@ -3442,8 +3428,6 @@ Recommended for this phone: {}	Recomendado para este celular: {}
 System · {}	Sistema · {}
 Turnip · {}	Turnip · {}
 Does my game work?	Meu jogo funciona?
-Search the games this app runs	Pesquise os jogos que este app roda
-Search the games this app has a profile for, Switch 1 and Switch 2, by name or title ID, before you download one.	Pesquise os jogos que têm perfil neste app, Switch 1 e Switch 2, por nome ou ID do título, antes de baixar um.
 Every compatible game and what players report	Todos os jogos compatíveis e o que os jogadores relatam
 Every game with a profile, Switch 1 and Switch 2, with the versions it is made for, how well we tested it and what players report. Search by name or title ID before you get a game. See it on the web opens the game compatibility table, with the GPUs each game works on.	Todos os jogos com perfil, de Switch 1 e Switch 2, com as versões para as quais foi feito, o quanto testamos e o que os jogadores relatam. Pesquise por nome ou código antes de conseguir um jogo. Ver na web abre a tabela de compatibilidade de jogos, com as GPUs em que cada um funciona.
 See compatible games	Ver jogos compatíveis
@@ -3774,9 +3758,9 @@ Older Android or a phone that cannot start games: the Legacy APK, which brings T
 Turnip 27.0 (such as Mr. Purple T31)	Turnip 27.0 (como Mr. Purple T31)
 Also: Mr. Purple T31.	Também: Mr. Purple T31.
 The Legacy APK brings Turnip 27.0 and lighter memory settings.	O APK Legacy traz o Turnip 27.0 e configurações de memória mais leves.
-Mali and Immortalis GPUs run games best on the phone's own driver; keep the phone's system updates current. Switch 2 games need an Adreno GPU.	GPUs Mali e Immortalis rodam melhor os jogos com o driver do próprio celular; mantenha as atualizações do sistema em dia. Jogos de Switch 2 precisam de uma GPU Adreno.
-To try, at your own risk: a PanVK build with placed memory maps.	Para testar, por sua conta e risco: uma versão do PanVK com mapas de memória fixos.
-Custom drivers do not help this GPU yet.	Drivers personalizados ainda não ajudam esta GPU.
+Mali and Immortalis GPUs: start with the phone's own driver, and keep the phone's system updates current. Switch 2 games need an Adreno GPU.	GPUs Mali e Immortalis: comece com o driver do próprio celular e mantenha as atualizações do sistema em dia. Jogos de Switch 2 precisam de uma GPU Adreno.
+If a game does not start or looks wrong: a PanVK driver (faux123's, in the downloads). Players sent reports of games that work with one on Mali-G68, G710, G720 and G925; other games still fail. If it goes worse, go back to the system driver.	Se um jogo não iniciar ou ficar com a imagem errada: um driver PanVK (os do faux123, nos downloads). Há relatos de jogadores com jogos que funcionam assim em Mali-G68, G710, G720 e G925; outros jogos ainda falham. Se piorar, volte ao driver do sistema.
+No player has told us yet that a custom driver helps this GPU. You can try a PanVK driver, and go back to the system driver if it goes worse.	Nenhum jogador nos disse ainda que um driver personalizado ajude esta GPU. Você pode testar um driver PanVK e voltar ao driver do sistema se piorar.
 Samsung Xclipse has only experimental community drivers (radv-xclipse); the phone's own driver is the safe choice.	A Samsung Xclipse só tem drivers experimentais da comunidade (radv-xclipse); o driver do próprio celular é a opção segura.
 This app has no APK made for Xclipse yet.	Este app ainda não tem um APK feito para Xclipse.
 High confidence	Confiança alta
@@ -3833,7 +3817,6 @@ Download from {}	Baixar de {}
 Use the phone's own driver (System) instead? You can pick another one any time in the game's settings › GPU driver. Only this game changes; this question is asked once.	Usar o driver do próprio celular (System)? Você pode escolher outro quando quiser nas configurações do jogo › Driver de GPU. Só este jogo muda; esta pergunta é feita uma vez.
 Use the phone's own driver (System) instead? You can pick another one any time in Settings › GPU driver.	Usar o driver do próprio celular (System)? Você pode escolher outro quando quiser em Configurações › Driver de GPU.
 Game compatibility	Compatibilidade de jogos
-Which games work, and on which GPUs, from players' reports	Quais jogos funcionam e em quais GPUs, pelos relatórios da comunidade
 We need more information	Precisamos de mais informações
 The developer has a question about your report #{}:	O desenvolvedor tem uma pergunta sobre seu relatório #{}:
 Your answer (optional)	Sua resposta (opcional)
@@ -3889,6 +3872,8 @@ Needs about {}. {} are free there.	Precisa de cerca de {}. Há {} livres lá.
 Needs about {}, a rough estimate.	Precisa de cerca de {}, uma estimativa aproximada.
 Needs about {} free in the game folder, and {} is free there now.	Precisa de cerca de {} livres na pasta do jogo, e agora há {} livres lá.
 Needs about {} free on this device for the build, and {} is free now.	Precisa de cerca de {} livres neste aparelho para preparar, e agora há {} livres.
+Build still works, but it may run out of space part way.	Dá para preparar assim mesmo, mas o espaço pode acabar no meio.
+About {} of it only while the compressed game is unpacked.	Cerca de {} disso só enquanto o jogo é descompactado.
 About {} minutes	Cerca de {} minutos
 About {} hours	Cerca de {} horas
 About 1 hour {} minutes	Cerca de 1 hora e {} minutos
@@ -5217,8 +5202,8 @@ Frame generation (experimental)	Geração de quadros (experimental)
 Frame generation is off for this game: this phone's GPU or driver lacks what it needs. Share log names what.	A geração de quadros ficou desligada neste jogo: falta à GPU ou ao driver deste celular o que ela precisa. Compartilhar log diz o que falta.
 This app version does not include this game, {}. Install an app version that includes it.	Esta versão do app não inclui este jogo, {}. Instale uma versão do app que o inclua.
 This app version does not include this game, {}: {}.	Esta versão do app não inclui este jogo, {}: {}.
-This is a Nintendo Switch 2 game ({}). Switch 2 games run only in the standard APK, on a Snapdragon phone with Android 12 or later: this app version (Legacy or Mali) has no Switch 2 side.	Este é um jogo de Nintendo Switch 2 ({}). Jogos de Switch 2 rodam só no APK padrão, em um celular Snapdragon com Android 12 ou mais novo: esta versão do app (Legacy ou Mali) não tem a parte de Switch 2.
-{} is a Nintendo Switch 2 game. Switch 2 games run only in the standard APK, on a Snapdragon phone with Android 12 or later: this app version (Legacy or Mali) has no Switch 2 side.	{} é um jogo de Nintendo Switch 2. Jogos de Switch 2 rodam só no APK padrão, em um celular Snapdragon com Android 12 ou mais novo: esta versão do app (Legacy ou Mali) não tem a parte de Switch 2.
+This is a Nintendo Switch 2 game ({}). Switch 2 games run only in the standard APK, on a Snapdragon phone with Android 13 or later: this app version (Legacy or Mali) has no Switch 2 side.	Este é um jogo de Nintendo Switch 2 ({}). Jogos de Switch 2 rodam só no APK padrão, em um celular Snapdragon com Android 13 ou mais novo: esta versão do app (Legacy ou Mali) não tem a parte de Switch 2.
+{} is a Nintendo Switch 2 game. Switch 2 games run only in the standard APK, on a Snapdragon phone with Android 13 or later: this app version (Legacy or Mali) has no Switch 2 side.	{} é um jogo de Nintendo Switch 2. Jogos de Switch 2 rodam só no APK padrão, em um celular Snapdragon com Android 13 ou mais novo: esta versão do app (Legacy ou Mali) não tem a parte de Switch 2.
 This Switch 2 game ({}) runs on the Switch 2 side of this app: tap Switch 2 at the top of Home and add its game files there.	Este jogo de Switch 2 ({}) roda na parte de Switch 2 deste app: toque em Switch 2 no topo do Início e adicione lá os arquivos do jogo.
 {} runs on the Switch 2 side of this app: tap Switch 2 at the top of Home and add its game files there.	{} roda na parte de Switch 2 deste app: toque em Switch 2 no topo do Início e adicione lá os arquivos do jogo.
 These game files hold only the Switch game. This app version runs {}, which they do not hold. Dump the game again with its Nintendo Switch 2 Edition upgrade, then add the new game files.	Estes arquivos têm só o jogo de Switch. Esta versão do app roda {}, que não está neles. Faça o dump do jogo de novo com o upgrade Nintendo Switch 2 Edition e depois adicione os arquivos novos.
@@ -5271,7 +5256,6 @@ Changes here are kept for this game only. Sections marked All games change every
 For this game only. What you don't change here follows Settings, which counts for all games.	Só para este jogo. O que você não mudar aqui segue as Configurações, que valem para todos os jogos.
 A game starts and plays without technical details: the 3decker-NX logo and the game's cover instead of log lines, and no notices about graphics work over the game. The parts show under it while it is on. The logs keep every detail. Testers who want more detail use Developer › Developer view.	O jogo começa e roda sem detalhes técnicos: o logo do 3decker-NX e a capa do jogo no lugar das linhas do log, e sem avisos do trabalho gráfico por cima do jogo. As partes aparecem embaixo enquanto está ligada. O log guarda todos os detalhes. Quem testa o app e quer mais detalhes usa Desenvolvedor › Visão de desenvolvedor.
 Where one game's files, pack and saves are	Onde ficam os arquivos, o pack e os salvamentos de um jogo
-Community & feedback	Comunidade e sugestões
 Getting started	Como começar
 Four steps to your first game. You can open this again in Settings › Help › Getting started.	Quatro passos para o seu primeiro jogo. Você pode rever isto em Configurações › Ajuda › Como começar.
 1. Keys and firmware (Switch games only)	1. Chaves e firmware (só jogos de Switch)
@@ -5469,7 +5453,6 @@ A {} game is running. Close it first, then use the shortcut again. One game runs
 Go back to the game	Voltar ao jogo
 This version of the app cannot play that console's games. Install the version that has it, then add the shortcut again.	Esta versão do app não consegue jogar os jogos desse console. Instale a versão que o tem e depois adicione o atalho de novo.
 The game this shortcut starts is not where it was: it was moved or deleted, or its folder was taken off the list. Find it here, hold it and tap Add to home screen to make the shortcut again.	O jogo que este atalho inicia não está mais onde estava: foi movido ou apagado, ou a pasta dele saiu da lista. Encontre-o aqui, mantenha pressionado e toque em Adicionar à tela inicial para criar o atalho de novo.
-Type only the report's number, for example 311 or #311	Digite só o número do relatório, por exemplo 311 ou #311
 A 32-bit game keeps all its memory below 4 GB, and on this phone Android already holds part of that space: the game got less than it needs and stopped.	Um jogo de 32 bits precisa manter toda a memória abaixo de 4 GB, e neste celular o Android já ocupa parte desse espaço: o jogo recebeu menos do que precisa e parou.
 This phone is short of 32-bit memory for this game: Android leaves less free than it needs. It is not a problem with your settings.	Falta memória de 32 bits neste celular para este jogo: o Android deixa livre menos do que ele precisa. Não é um problema da sua configuração.
 Changing settings or the GPU driver does not help here. Share log, so the app can look for more room.	Mudar a configuração ou o driver de GPU não ajuda aqui. Compartilhe o log, assim o app pode procurar mais espaço.
@@ -5484,7 +5467,7 @@ Install it over this app: your games and saves stay. Switch 2 games need a Snapd
 The Mali APK (3decker-nx-mali on the release page) is made for Mali and PowerVR GPUs and runs games without placed memory maps. Install it over this app: your games and saves stay.	O APK Mali (3decker-nx-mali na página de versões) é feito para GPUs Mali e PowerVR e roda os jogos sem mapas de memória fixos. Instale-o por cima deste app: seus jogos e saves continuam.
 PowerVR GPUs (Imagination, as in the Google Pixel 10) have only the phone's own driver: no custom driver is made for them. This APK runs games there without placed memory maps, in its copy mode. It has not been tested on a PowerVR phone yet: a report with its log helps.	As GPUs PowerVR (Imagination, como no Google Pixel 10) só têm o driver do próprio celular: não há drivers personalizados para elas. Este APK roda os jogos nelas sem mapas de memória fixos, no modo de cópia. Ainda não foi testado em um celular com PowerVR: um reporte com o registro ajuda.
 PowerVR GPUs (Imagination, as in the Google Pixel 10) have only the phone's own driver: no custom driver is made for them. Use the Mali APK: it is made for GPUs other than Adreno and runs games without placed memory maps.	As GPUs PowerVR (Imagination, como no Google Pixel 10) só têm o driver do próprio celular: não há drivers personalizados para elas. Use o APK Mali: ele é feito para GPUs que não são Adreno e roda os jogos sem mapas de memória fixos.
-Mali and Immortalis GPUs (Google Tensor in the Pixel 6 to 9 too) run games best on the phone's own driver. Use the Mali APK: it is made for this GPU. Switch 2 games need an Adreno GPU.	As GPUs Mali e Immortalis (também o Google Tensor dos Pixel 6 a 9) rodam melhor os jogos com o driver do próprio celular. Use o APK Mali: ele é feito para esta GPU. Os jogos de Switch 2 precisam de uma GPU Adreno.
+Mali and Immortalis GPUs (Google Tensor in the Pixel 6 to 9 too): use the Mali APK, it is made for this GPU, and start with the phone's own driver. Switch 2 games need an Adreno GPU.	GPUs Mali e Immortalis (também o Google Tensor dos Pixel 6 a 9): use o APK Mali, ele é feito para esta GPU, e comece com o driver do próprio celular. Os jogos de Switch 2 precisam de uma GPU Adreno.
 Switch 2 games are not available on this GPU.	Os jogos de Switch 2 não estão disponíveis nesta GPU.
 Mali or PowerVR	Mali ou PowerVR
 Fit in 32-bit memory	Ajustar à memória de 32 bits
@@ -5961,3 +5944,84 @@ If a game fails, try another one for that game: Mr. Purple T31v2, Turnip Gen8 V4
 Turnip v27.0.0-R4-patched (StevenMXZ)	Turnip v27.0.0-R4-patched (StevenMXZ)
 Two controllers in Handheld mode	Dois controles no modo Portátil
 With a second controller connected in Handheld mode, player 1 plays as in tabletop mode, each player with a controller of their own. Untested. Restart the game to apply.	Com um segundo controle conectado no modo Portátil, o jogador 1 joga como no modo semiportátil, cada jogador com o próprio controle. Não testado. Reinicie o jogo para aplicar.
+# Clear this build (public issue 28)
+Clear this build…	Limpar esta preparação…
+Clear this build	Limpar esta preparação
+Deletes everything this game's builds made, to start from the beginning. Asks first. Your saves and your own files stay.	Apaga tudo o que as preparações deste jogo fizeram, para começar do zero. Pergunta antes. Seus saves e seus próprios arquivos ficam.
+Clear the build of {}?	Limpar a preparação de {}?
+Clear {}	Limpar {}
+Looking at what this build left…	Procurando o que esta preparação deixou…
+There is nothing to clear for this game.	Não há nada para limpar deste jogo.
+This goes:	Será apagado:
+Prepared game (pack)	Jogo preparado (pack)
+Prepared game with mods	Jogo preparado com mods
+Working files	Arquivos de trabalho
+Unfinished import	Importação inacabada
+Game files made by the app	Arquivos do jogo feitos pelo app
+Game file made by the app (.nup)	Arquivo do jogo feito pelo app (.nup)
+The game's .nup goes too: you must add the game again from your own file, which stays.	O .nup do jogo também será apagado: você terá que adicionar o jogo de novo a partir do seu próprio arquivo, que fica.
+You must add the game again from your own file, which stays.	Você terá que adicionar o jogo de novo a partir do seu próprio arquivo, que fica.
+The game's .nup stays: the app can't tell that it made it, so it may be your own file.	O .nup do jogo fica: o app não consegue saber se foi ele que o fez, então pode ser um arquivo seu.
+The game's .nup stays: your original files were not all found, so it may be your only copy.	O .nup do jogo fica: nem todos os seus arquivos originais foram encontrados, então pode ser sua única cópia.
+The game's .nup stays: another game uses it, or it can't be removed safely.	O .nup do jogo fica: outro jogo o usa ou não dá para apagá-lo com segurança.
+Your saves, your original game files, updates, DLC, keys, settings, mods and cheats stay.	Ficam seus saves, seus arquivos originais do jogo, as atualizações, os DLC, as chaves, as configurações, os mods e as trapaças.
+This can't be undone. To play again, the game must be prepared from the beginning.	Não dá para desfazer. Para jogar de novo, é preciso preparar o jogo do zero.
+Clearing the build…	Limpando a preparação…
+Build cleared	Preparação limpa
+{} freed.	{} liberados.
+To play again, add the game from your own file and prepare it.	Para jogar de novo, adicione o jogo a partir do seu próprio arquivo e prepare-o.
+To play again, prepare the game from the beginning.	Para jogar de novo, prepare o jogo do zero.
+Not everything was cleared	Nem tudo foi apagado
+Tap Clear this build again to try once more.	Toque de novo em Limpar esta preparação para tentar mais uma vez.
+This game is being prepared now. Stop it first, then clear its build.	Este jogo está sendo preparado agora. Pare primeiro e depois limpe a preparação.
+This game waits in the queue. Remove it from the queue first, then clear it.	Este jogo está na fila. Tire-o da fila primeiro e depois limpe a preparação.
+A game is running. Close it first, then clear the build.	Há um jogo aberto. Feche-o primeiro e depois limpe a preparação.
+A game is being prepared now. Wait until it ends, then clear this one.	Um jogo está sendo preparado agora. Espere terminar e depois limpe este.
+A copy of this game's files is running. Wait until it ends, then clear the build.	Os arquivos deste jogo estão sendo copiados. Espere terminar e depois limpe a preparação.
+# The standard APK on Android 12 (ApkFit, dm/tools/errors.tsv needs-*-apk) and Vulkan that did not start (vulkan-start)
+This phone needs the Legacy APK	Este celular precisa do APK Legacy
+This phone needs the Mali APK	Este celular precisa do APK Mali
+This phone has Android 12. In the APK you have, Switch games need Android 13; the Legacy APK runs them on Android 12.	Este celular tem Android 12. No APK que você tem, os jogos de Switch precisam do Android 13; o APK Legacy os roda no Android 12.
+On the release page, get the APK with "legacy" in its name and install it over this app: your games and saves stay.	Na página de versões, baixe o APK que tem "legacy" no nome e instale-o por cima deste app: seus jogos e saves continuam.
+This phone has Android 12. In the APK you have, Switch games need Android 13; the Mali APK runs them on Android 12.	Este celular tem Android 12. No APK que você tem, os jogos de Switch precisam do Android 13; o APK Mali os roda no Android 12.
+On the release page, get the APK with "mali" in its name and install it over this app: your games and saves stay.	Na página de versões, baixe o APK que tem "mali" no nome e instale-o por cima deste app: seus jogos e saves continuam.
+If you try anyway, the game will most likely close at the start.	Se tentar mesmo assim, o mais provável é que o jogo feche ao começar.
+Prepare anyway	Preparar mesmo assim
+This phone cannot run Switch 2 games	Este celular não roda jogos de Switch 2
+You can still prepare it, for another phone for example, but on this phone the game may not start.	Você ainda pode preparar, por exemplo para outro celular, mas neste o jogo pode não iniciar.
+This phone has Android 12. Switch 2 games need Android 13 or later, and no other APK changes that.	Este celular tem Android 12. Os jogos de Switch 2 precisam do Android 13 ou mais novo, e nenhum outro APK muda isso.
+Switch 2 games need a Snapdragon (Adreno) GPU, and this phone has another one. No other APK changes that.	Os jogos de Switch 2 precisam de uma GPU Snapdragon (Adreno), e este celular tem outra. Nenhum outro APK muda isso.
+The APK you have is made for Snapdragon (Adreno) GPUs. The Mali APK is the one made for this phone's GPU.	O APK que você tem é feito para GPUs Snapdragon (Adreno). O APK Mali é o feito para a GPU deste celular.
+The standard APK on Android 12, whose Vulkan loader is 1.1: the Switch engine needs 1.3 and did not start.	O APK padrão no Android 12, cujo carregador do Vulkan é 1.1: o motor de Switch precisa do 1.3 e não iniciou.
+This phone's GPU driver does not have the Vulkan the game needs, so the game could not start.	O driver de GPU deste celular não tem o Vulkan de que o jogo precisa, então o jogo não pôde começar.
+Vulkan did not start as the replay needs (the FATAL line says what was missing), and the host ended the run.	O Vulkan não iniciou como o motor gráfico precisa (a linha FATAL diz o que faltava), e o app encerrou o jogo.
+This phone's Android or its GPU driver does not have the Vulkan version the game needs, so nothing could be drawn.	O Android deste celular ou o seu driver de GPU não tem a versão do Vulkan de que o jogo precisa, então nada podia ser desenhado.
+The game needs a newer Vulkan than this phone's Android or its GPU driver has. Try picking another GPU driver in Settings › GPU driver, or update the phone's Android.	O jogo precisa de um Vulkan mais novo que o do Android deste celular ou o do seu driver de GPU. Tente outro driver de GPU em Configurações › Driver de GPU, ou atualize o Android do celular.
+Another copy of this game on your list uses the same prepared game, so it stays.	Outra cópia deste jogo na sua lista usa o mesmo jogo preparado, então ele fica.
+The prepared game in its own folder stays: the app can't tell that it made it.	O jogo preparado que está em outra pasta fica: o app não consegue saber se foi ele que o fez.
+Measure and pick the faster way (profiled): may help heavy games, the frame rate can jump while it measures. Not tested yet	Medir e escolher o modo mais rápido (profiled): pode ajudar em jogos pesados, os fps podem oscilar enquanto mede. Falta testar
+Measured (profiled)	Medido (profiled)
+Pack not exported	Pack não exportado
+The pack was not imported because the screen changed. Import it again.	O pack não foi importado porque a tela mudou. Importe de novo.
+What happened?	O que aconteceu?
+It stopped with a message	Parou com uma mensagem
+The app closed by itself	O app fechou sozinho
+It stayed at the same step for a long time	Ficou muito tempo na mesma etapa
+I left the app or the screen turned off	Saí do app ou a tela apagou
+The phone ran out of space	O telefone ficou sem espaço
+The phone got very hot or turned off	O telefone esquentou muito ou desligou
+A newer version of the app is out: {}. This may already be different there: you can update and try Prepare again before you report it.	Há uma versão mais nova do app: {}. Talvez isso já seja diferente nela: você pode atualizar e tentar Preparar de novo antes de relatar.
+See the update	Ver a atualização
+Android closed it: this app went over the memory Android allows one app. Closing other apps does not help. Turn on RAM saver or lower the resolution, and do not prepare a game while you play.	O Android fechou: este app passou da memória que o Android permite a um só app. Fechar outros apps não ajuda. Ative Economia de RAM ou baixe a resolução, e não prepare um jogo enquanto joga.
+Android closed it while it was in the background, where it allows an app less memory. Unsaved progress is lost. Save in the game before you switch to another app.	O Android fechou enquanto estava em segundo plano, onde permite menos memória a um app. O progresso não salvo foi perdido. Salve no jogo antes de mudar para outro app.
+Android's memory limit for each app ended the game while it was in the background.	O limite de memória do Android para cada app fechou o jogo enquanto estava em segundo plano.
+Android closed the game in the background: this app was using more memory than Android allows it there. Unsaved progress is lost.	O Android fechou o jogo em segundo plano: este app usava mais memória do que o Android permite ali. O progresso não salvo foi perdido.
+Save in the game before you switch to another app.	Salve no jogo antes de mudar para outro app.
+Android's memory limit for each app ended the game.	O limite de memória do Android para cada app fechou o jogo.
+Android closed the game: this app went over the memory Android allows one app.	O Android fechou o jogo: este app passou da memória que o Android permite a um só app.
+Closing other apps does not help. Turn on RAM saver in the game's page › Advanced or lower Resolution, and do not prepare a game while you play.	Fechar outros apps não ajuda. Ative Economia de RAM na página do jogo › Avançado ou baixe a Resolução, e não prepare um jogo enquanto joga.
+Why: the app went over the memory Android allows one app.	Por quê: o app passou da memória que o Android permite a um só app.
+The build stopped because its process ended (it went over the memory Android allows one app) and Android did not start it again. What it made so far is kept. Tap Resume on the game's card to go on.	A preparação parou porque o processo dela terminou (passou da memória que o Android permite a um só app) e o Android não o iniciou de novo. O que já foi feito fica salvo. Toque em Retomar no cartão do jogo para continuar.
+Android ended it: the app went over its memory limit.	O Android fechou: o app passou do seu limite de memória.
+# A build with mods whose profile is of another app version (GenericProfile.fits)
+This build with mods was made by another version of the app.	Esta preparação com mods foi feita por outra versão do app.

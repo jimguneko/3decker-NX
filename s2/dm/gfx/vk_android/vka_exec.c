@@ -166,7 +166,7 @@ uint64_t vka_rp_frame(void) { return g_job_frame_set ? g_job_frame : g_frame; }
 void vka_exec_counts(uint64_t *ops, uint64_t *subs, uint64_t *rec_ns) { *ops = g_stat_ops; *subs = g_n_sub; *rec_ns = g_rec_ns; }
 void mtl_stats(uint64_t *passes, uint64_t *draws) { if (passes) *passes = g_stat_ops; if (draws) *draws = g_stat_draws; }
 // The first submission's prepare step, outside the graphics gate (hle_nvn.c): the device, then the boot hold (vka_pso.c vka_pso_prepare_hold, DM_VK_PREPARE)
-void mtl_prepare(void) { if (vka_init()) vka_pso_prepare_hold(); }
+void mtl_prepare(void) { vka_need_up(); if (vka_ok()) vka_pso_prepare_hold(); }
 void mtl_sub_index(const uint64_t *h, int n) { (void)h; (void)n; }
 void mtl_exec_rest(const uint64_t *handles, int n) { (void)handles; (void)n; }
 
@@ -2676,7 +2676,7 @@ static int exec(const uint8_t *p, int depth) {   // 1: parked at a wait (g_pk ho
             if (atomic_load_explicit(&g_synclog, memory_order_relaxed) > 0) VLOG("sync report: frame %llu type %llu at draw %llu of the submission, part %d, recording at %.2f ms", (unsigned long long)g_frame,
                                                                            (unsigned long long)t, (unsigned long long)(g_stat_draws - g_sub_draws0), g_nx + 1, ms_now());
             break; }
-        case OP_FENCE_SYNC: { sync_t *s; memcpy(&s, a, 8); s->fence = g_cur_fence ? g_cur_fence : vka_fence_last() + 1; s->fenced = 1; break; }   // the fence this submission commits with
+        case OP_FENCE_SYNC: { sync_t *s; memcpy(&s, a, 8); nvn_sync_replayed(s, g_cur_fence, g_cur_fence ? g_cur_fence : vka_fence_last() + 1); break; }   // the fence this submission commits with, unless it has it since the submit
         case OP_RENDER_COND: { const p_render_cond *rc = a;
             rcg_block_end();   // a block on the GPU ends at the next condition (Render conditions on the GPU)
             S.rc_eval = rc->mode < 2;

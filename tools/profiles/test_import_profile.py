@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""import_profile.py on made-up profiles: what it changes, what it leaves, and that every imported game is on its lists. Run: python -I tools/profiles/test_import_profile.py"""
+import sys, unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_profile as t
+
+ROW = {'id': '0100000000000AAA', 'switch': '1', 'source': 'nxnative', 'authors': 'someone', 'sdk': '1', 'engine': 'Unity 1', 'date': '2026-01-01', 'reports': '', 'ran': 'the menu',
+       'en': '', 'es': '', 'pt': '', 'tested': ''}
+GAME = ('# A game\n\nname\tA game\nbuild\tv65536\t1.0.1\tmain=0\npackage\tv65536\nzip_store\t.a:.metallib:.b\nmem_reserve\t0x140000000\nmem_alias\t0x118000000\nsys_resource\t0x1000000\n'
+        '# the frame limit\nfps_target\t60\ndepth_mode\tzero\n')
+
+
+class Import(unittest.TestCase):
+    def test_a_unity_profile_of_nxnative(self):
+        g = t.game_tsv(ROW, GAME, 'abcdef12').splitlines()
+        self.assertEqual(g[0], '# A game'); self.assertIn('nxnative abcdef12', g[1]); self.assertIn('zip_store\t.a:.b', g)
+        self.assertIn('mem_reserve\t0x180000000', g); self.assertIn('mem_alias\t0x158000000', g)
+        self.assertFalse([l for l in g if l.startswith('fps_target') or l == '# the frame limit']); self.assertIn('depth_mode\tzero', g)
+
+    def test_others_keep_their_values(self):
+        for r in (dict(ROW, engine='Unreal Engine 4'), dict(ROW, source='kits')):
+            g = t.game_tsv(r, GAME, 'abcdef12').splitlines()
+            for l in ('fps_target\t60', 'mem_alias\t0x118000000', 'mem_reserve\t0x140000000', '# the frame limit'): self.assertIn(l, g)
+
+    def test_the_note_says_not_tested(self):
+        text = t.readme(ROW, '# A game\n\n[a](../../../docs/no-page.md#x) [b](game.tsv) [c](https://x.y/z)\n', GAME, 'abcdef12')
+        self.assertIn('not yet tested in 3decker-NX', text); self.assertIn('never run on Android', text); self.assertIn('the update 1.0.1 (`v65536`)', text)
+        self.assertIn('[a](https://github.com/seedds/nxnative/blob/main/docs/no-page.md#x) [b](game.tsv) [c](https://x.y/z)', text)
+
+    def test_a_pull_request_of_the_kits(self):
+        r = dict(ROW, source='kits#94')
+        text = t.readme(r, '# A game\n\n[a](../../docs/no-page.md#x)\n', GAME, 'abcdef12')
+        self.assertIn("[davdxpx/peanuts-kits's open pull request #94](https://github.com/davdxpx/peanuts-kits/pull/94) (abcdef12, by someone; GPL-3.0-only)", text)
+        self.assertIn('[a](https://github.com/davdxpx/peanuts-kits/blob/abcdef12/docs/no-page.md#x)', text); self.assertNotIn('never run on Android', text)
+
+    def test_a_pull_request_of_peanuts_native(self):
+        for source, root in (('peanuts#1', 'games'), ('peanuts-dm#1', 'dm/games')):
+            text = t.readme(dict(ROW, source=source), '# A game\n\n[a](other.tsv)\n', GAME, 'abcdef12')
+            self.assertIn("[igawa6/peanuts-native's open pull request #1](https://github.com/igawa6/peanuts-native/pull/1) (abcdef12, by someone; GPL-3.0-or-later)", text)
+            self.assertIn(f'[a](https://github.com/igawa6/peanuts-native/blob/abcdef12/{root}/0100000000000AAA/other.tsv)', text); self.assertNotIn('never run on Android', text)
+
+    def test_a_game_that_draws_with_vulkan(self):
+        g = t.game_tsv(dict(ROW, source='kits#94'), GAME + 'guest_vulkan\tab12\thagi\n', 'abcdef12').splitlines()
+        self.assertIn('guest_vulkan\tab12', g)   # pack_android.guest_vulkan_main takes one value
+        self.assertTrue(t.empty('# rows\n\n')); self.assertFalse(t.empty('# rows\nx\t1\n'))
+
+    def test_a_table_gets_a_row_once(self):
+        s = 'x\n| Game | Title ID |\n|---|---|\n| [A](a) | `1` |\n\n| other |\n'
+        out = t.table_row(s, '2', '| [B](b) | `2` |', '| Game | Title ID')
+        self.assertEqual(out, s.replace('`1` |\n', '`1` |\n| [B](b) | `2` |\n')); self.assertEqual(t.table_row(out, '2', 'no', '| Game | Title ID'), out)
+
+    def test_every_imported_game_is_on_its_lists(self): self.assertEqual(t.problems(), [])
+
+
+if __name__ == '__main__': unittest.main()

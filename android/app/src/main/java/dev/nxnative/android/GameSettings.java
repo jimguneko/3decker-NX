@@ -586,8 +586,8 @@ public final class GameSettings {
         int checked = m == null ? 0 : 1 + Math.max(0, Arrays.asList(TurnipMode.MODES).indexOf(m));
         dev.peanuts.ui.Sheet.Body box = new dev.peanuts.ui.Sheet.Body(a);
         AlertDialog[] d = new AlertDialog[1];
-        box.text("Try another mode only when this game draws wrong or flickers with Turnip. It applies from the next start and only to this game. "
-                + "An advanced line you wrote yourself (TU_DEBUG in env.txt) still wins.");
+        box.text("Try another mode only when this game draws wrong or flickers with Turnip. The last one, Measure and pick, is for games that run slowly. "
+                + "It applies from the next start and only to this game. An advanced line you wrote yourself (TU_DEBUG in env.txt) still wins.");
         android.widget.RadioGroup rg = new android.widget.RadioGroup(a);
         for (int k = 0; k < TurnipMode.LABELS.length; k++) {
             android.widget.RadioButton rb = new android.widget.RadioButton(a);
@@ -796,7 +796,6 @@ public final class GameSettings {
     static int display(android.content.Context a, Game g) { return Prefs.display(a, g.titleId, filling(a, g)); }   // Fill as the opened card has it (#701 review)
     // PEANUTS: Display › Zoom to fill (DM_VK_ZOOM), any game: as Stretch and Fill leave it, it shows only while neither is chosen
     static String zoomLabel(android.content.Context a, String id) { int p = Prefs.zoomPct(a, id); return "Zoom to fill" + (p < 100 ? " (" + p + " %)" : ""); }   // PEANUTS: the in-game panel's strength
-    static boolean zoomed(android.content.Context a, String id) { return Prefs.display(a, id, false) == DisplayMode.ZOOM; }
     /** Display's choice w: 0 Fit, 1 Stretch, 2 Fill (a fillable game only). The dialog below and the adb control's set display (dev.peanuts.ctl.Up) both store it here */
     public static void setDisplay(android.content.Context a, String id, int w) { storeDisplay(a, id, w, filling(a, id)); }
     static void setDisplay(android.content.Context a, Game g, int w) { storeDisplay(a, g.titleId, w, filling(a, g)); }   // the dialog's: Fill as the opened card has it (#701 review)

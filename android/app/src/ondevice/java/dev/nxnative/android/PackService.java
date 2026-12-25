@@ -369,21 +369,22 @@ public final class PackService extends Service {
                 // split went 4 → 2 → 1 workers over three ends with 11 GB free, each run slower than the one before, and nothing in the log said what ended it
                 ApplicationExitInfo exit = ExitWatch.exitInfo(this, android.app.Application.getProcessName(), j.packPid(), j.updated());   // PEANUTS (3DECKER-NX: null on Android 10)
                 int reason = ExitNotice.NONE, status = 0;
-                String abort = null, detail = "Android has no matching exit record";
+                String abort = null, desc = null, detail = "Android has no matching exit record";
                 boolean lmkReport = false;
                 if (android.os.Build.VERSION.SDK_INT >= 30) {   // 3DECKER-NX: Android 10 has no ApplicationExitInfo: no record, the workers stay
                     lmkReport = ActivityManager.isLowMemoryKillReportSupported();
                     if (exit != null) {
                         reason = exit.getReason();
                         status = exit.getStatus();
+                        desc = exit.getDescription();   // 3DECKER-NX
                         if (reason == ExitNotice.CRASH_NATIVE) {
                             try { abort = dev.peanuts.build.BuildWatch.abortMessage(exit.getTraceInputStream(), 32 << 20); } catch (IOException ignored) {}
                         }
-                        detail = dev.peanuts.build.BuildLogBundle.reason(reason) + ", status " + status + ", " + exit.getRss() / 1024 + " MB resident"
+                        detail = dev.peanuts.build.BuildLogBundle.reason(reason) + ", status " + status + ", " + exit.getRss() / 1024 + " MB resident" + (ExitNotice.memoryLimiter(reason, desc) ? ", over Android's memory limit for an app" : "")
                                 + (abort == null ? "" : ", abort message: " + abort.replace('\n', ' '));   // a crash that steps the workers down stays visible in the log
                     }
                 }
-                boolean reduce = ExitNotice.reducePackWorkers(reason, status, lmkReport, abort);
+                boolean reduce = ExitNotice.reducePackWorkers(reason, status, lmkReport, abort, desc);
                 if (reduce) j.memLevelUp();
                 stepLog(j, "the build process ended (" + detail + "); resuming with " + (reduce ? "fewer" : "the same")
                         + " workers (level " + j.memLevel() + "; " + memLine() + ")");
@@ -1134,7 +1135,8 @@ public final class PackService extends Service {
                 File own = new File(pack, "shaders/v-" + BuildConfig.NX_DMSH_VK_CHAIN + "/" + dev.peanuts.mods.ModShaders.LIB), lib = own.isFile() ? own : Pack.playableLibrary(new File(pack), title);
                 // the shaders step's tools and workers (step above), and nothing a job's step left: its .nup descriptor, its kept scan, its hold
                 String meminfo = BuildMemory.readMeminfo();
-                BuildMemory.Plan mem = BuildMemory.plan(BuildMemory.meminfoMb(meminfo, "MemTotal"), BuildMemory.meminfoMb(meminfo, "MemAvailable"), 0, CpuCores.shaderWorkers());
+                BuildMemory.Plan mem = BuildMemory.plan(BuildMemory.meminfoMb(meminfo, "MemTotal"), BuildMemory.meminfoMb(meminfo, "MemAvailable"), 0, CpuCores.shaderWorkers(),
+                        BuildMemory.limitNow(android.os.Build.VERSION.SDK_INT, android.os.Process.myUid(), BuildMemory.meminfoMb(meminfo, "MemTotal")));   // 3DECKER-NX: the limit
                 String pyLib = ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");
                 String w = pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath();
                 String workers = String.valueOf(pyLib == null ? 1 : mem.workers);
@@ -1329,7 +1331,8 @@ public final class PackService extends Service {
                 // keys, so vk_android_build.py with DMSH_VK_REQUIRE_ALL=1 neither stops on them nor passes a shader that did not build
                 List<String> absent = j.tryAnyway() || engine.simulated() ? null : ShaderLibs.absentOptional(PackNative.game(j.titleId()), new File(split, "shader_map.tsv"), j.version());   // PEANUTS: j.version(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
                 if (absent == null && !j.tryAnyway() && !engine.simulated()) absent = dev.peanuts.build.RuntimeShaderMap.missingRuntime(   // PEANUTS: translate all file-based shaders before internal runtime capture
-                        new File(PackNative.game(j.titleId()), "shader_map.tsv"), new File(split, "shader_map.tsv"));   // PEANUTS
+                        new File(PackNative.game(j.titleId()), "shader_map.tsv"), new File(split, "shader_map.tsv"), tablesOf(j));   // PEANUTS
+                if (absent != null && absent.isEmpty()) absent = null;   // 3DECKER-NX: the split only holds more than the map (missingRuntime): every key of the map is built
                 if (absent != null) {
                     if (selected == null) selected = new java.util.ArrayList<>(new java.util.TreeSet<>(ShaderLibs.mapKeys(new File(PackNative.game(j.titleId()), "shader_map.tsv"))));
                     selected.removeAll(absent);
@@ -1427,7 +1430,8 @@ public final class PackService extends Service {
         long ramMb = BuildMemory.meminfoMb(meminfo, "MemTotal"), availMb = BuildMemory.meminfoMb(meminfo, "MemAvailable");
         File envRam = new File(od, "env.txt");
         if (envRam.isFile()) for (String l : Files.readAllLines(envRam.toPath(), StandardCharsets.UTF_8)) if (l.startsWith("BUILD_RAM_MB=")) { try { ramMb = Long.parseLong(l.substring(13).trim()); } catch (NumberFormatException e) { /* ignored */ } }
-        final BuildMemory.Plan mem = BuildMemory.plan(ramMb, availMb, j.memLevel(), engine.simulated() ? 4 : CpuCores.shaderWorkers());
+        final BuildMemory.Plan mem = BuildMemory.plan(ramMb, availMb, j.memLevel(), engine.simulated() ? 4 : CpuCores.shaderWorkers(),
+                BuildMemory.limitNow(android.os.Build.VERSION.SDK_INT, android.os.Process.myUid(), ramMb));   // 3DECKER-NX: the limit
         final int shaderWorkers = mem.workers;
         workers = Math.min(workers, Math.max(1, mem.workers * 2));
         stepLog(j, s + ": " + mem.why);
@@ -1631,7 +1635,7 @@ public final class PackService extends Service {
             File want = new File(PackNative.game(j.titleId()), "shader_map.tsv");
             if (ShaderLibs.sameRows(want, have)) return null;   // PEANUTS: without the comment lines (shader_split.py tables_data, upstream's since Banana Native v0.3.22; table_rows before: the header prose changed with the tool's wording on 2026-10-28, and 86 profiles carry the older prose)
             if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders (the shaders step leaves them out); PEANUTS: j.version(): or only what another listed version of the game has, checked before any message below
-            if (dev.peanuts.build.RuntimeShaderMap.missingRuntime(want, have) != null) return null;   // PEANUTS: boot-generated shaders are completed by Build, not missing DLC
+            if (dev.peanuts.build.RuntimeShaderMap.missingRuntime(want, have, tablesOf(j)) != null) return null;   // PEANUTS: boot-generated shaders are completed by Build, not missing DLC
         } catch (IOException | RuntimeException | UnsatisfiedLinkError e) {
             // the app's own list is missing (work() refuses a game this APK does not include, so this is an app built without the profile's tables) or the split's
             String why = "cannot compare the dump's shaders with the app's list: " + e.getMessage();
@@ -1685,6 +1689,11 @@ public final class PackService extends Service {
         failure = PrepareText.shadersDiffer(j.name(), ver, differs + ".\n" + log);
         return "the dump's shaders are not the ones this app knows for " + j.name() + " (" + Profile.versionName(j.version()) + ", " + have.getName()
                 + " differs). The dump may be incomplete or modified: dump the game again, then Retry";
+    }
+
+    /** 3DECKER-NX: whether the dump's version is the one the profile's shader tables were made from (game.tsv shader_versions names it alone) */
+    private static boolean tablesOf(Job j) throws java.io.IOException {
+        return ShaderLibs.shaderVersions(PackNative.game(j.titleId())).equals(java.util.Collections.singletonList("v" + j.version()));
     }
 
     // PEANUTS begin: a profile whose every shader is a GLSLC run-time capture (RuntimeShaderMap.allRuntime); false when its map does not read
@@ -1745,7 +1754,7 @@ public final class PackService extends Service {
             java.util.Map<String, Boolean> there = new java.util.HashMap<>();   // each file is looked up once
             for (java.util.Map.Entry<String, String> e : ShaderLibs.missingSources(want, splitMap).entrySet()) {
                 String f = e.getValue();
-                if (may.contains(e.getKey())) continue;
+                if (may.contains(e.getKey()) || f.startsWith("/glslc_capture/")) continue;   // 3DECKER-NX: a shader the game compiles as it runs is in nobody's files: never "missing DLC"
                 if (l.missing++ == 0) { l.key = e.getKey(); l.file = f; }
                 if (f.isEmpty()) continue;
                 Boolean has = there.get(f);

@@ -58,7 +58,9 @@
 #   - YCD (Yacht Club Games, Mina the Hollower): {control length, code length, control section, code area} members of the .pak.yc member tables, paired by the shader.db member, see ycd.py and ycd_shaders   PEANUTS
 #   - TAFS (Crystal Dynamics, Tomb Raider: Definitive Edition): BAAD entries, each a code area and its control section, in the CDRM-compressed type 9 sections of the DRM records
 #       its .tiger sets index (TAFS version 3, DRM version 22), see ssr_tiger.py
-#   - Scimitar .forge archives (Ubisoft, versions 25, 27 and 31; Assassin's Creed: The Rebel Collection's BNSH in LZO1X blocks), see forge.py and ssr_forge.py   3DECKER-NX
+#   - Scimitar .forge archives (Ubisoft, versions 25, 27, 28 and 31; Assassin's Creed: The Rebel Collection's BNSH in LZO1X blocks, Immortals Fenyx Rising's
+#     GPUCODEONLY blobs in Oodle blocks), see forge.py and ssr_forge.py; GPUCODEONLY files (its ShaderDataNVN.bin), see ssr_gpucode.py   3DECKER-NX
+#   · CIVBSF libraries (Firaxis, Civilization VI and VII), see ssr_civbsf.py; HGPAK archives (Hello Games, No Man's Sky), see ssr_hgpak.py   3DECKER-NX
 # The readers of a whole file by its magic (archives and containers, most of the list above) are shader_readers.py's, one ssr_<name>.py each: a new one is a file of its own
 # Code area: 0x30 header + (graphics) 0x50 SPH + instructions; header magic 0x12345678 for graphics, 0x12345679 for compute. The control section starts with 0x98761234, +0x704 = code area length,
 #   +0x700 = start of the c1 constant segment within the code area; for compute +0x748 thread group xyz (u32 ×3), +0x754 shared memory bytes (checked one by one against PC reflection on D2R's 22 compute shaders).
@@ -876,11 +878,13 @@ def idrk_entries(d):
     → (start of the stored data, its end, flags, its inflated length) for each entry"""
     o = 0
     while o + 0x30 <= len(d):
-        if d[o:o + 8] != IDRK:
+        h = d[o:o + 0x30]   # 3DECKER-NX: the header in one slice, so d may be a reader of slices (ssr_rfrm.whole)
+        if h[:8] != IDRK:
             o = d.find(IDRK, o)
             if o < 0: return
-        esz, csz = struct.unpack_from('<QQ', d, o + 8)
-        yield o + esz - csz, o + esz, struct.unpack_from('<I', d, o + 0x2c)[0], struct.unpack_from('<Q', d, o + 0x18)[0]
+            h = d[o:o + 0x30]
+        esz, csz, n = struct.unpack_from('<QQQ', h, 8)
+        yield o + esz - csz, o + esz, struct.unpack_from('<I', h, 0x2c)[0], n
         o += esz
 
 def idrk_data(d, a, b, flags, head=None, sink=None):
@@ -894,8 +898,8 @@ def idrk_data(d, a, b, flags, head=None, sink=None):
     if not flags & 0x500000: return d[a:min(b, a + head) if head else b]
     out = []
     while a + 4 <= b:
-        if new: cs = struct.unpack_from('<H', d, a)[0]; a += 10
-        else: cs = struct.unpack_from('<I', d, a)[0]; a += 4
+        if new: cs = struct.unpack('<H', d[a:a + 2])[0]; a += 10
+        else: cs = struct.unpack('<I', d[a:a + 4])[0]; a += 4
         if not cs: break
         if lz4b:
             import lz4.block
@@ -919,7 +923,7 @@ def idrk_shaders(path, label, out, only=None):
     # PEANUTS: on-device split support (see file header) — only= above
     from romfs import mmap
     import tempfile
-    with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as d:
+    with open(path, 'rb') as f, shader_readers.ssr_rfrm.whole(f) as d:   # 3DECKER-NX: slices of a direct NSP's file; a map of it was first a copy of all of it
         at = InFile(label, len(d))
         for a, b, flags, n in idrk_entries(d):
             at.now(a)
@@ -1566,6 +1570,13 @@ def ttarch2_jobs(files, parts=64):
         seen.add(path)
     return jobs, seen
 
+def ttarch2_tag():
+    """3DECKER-NX: whether this profile's map names a .ttarch2's shaders as nxnative's reader does ('#TTFX@<block>+<control>', Sam & Max: The Devil's Playhouse) and not as this one
+    ('#TT2@<control>'). The shaders are the same; with the other label the split's table is never the profile's, and Prepare scans every file, then reports other shaders"""
+    p = GAME.table('shader_map.tsv')
+    if not os.path.isfile(p): return False
+    with open(p, encoding='utf-8') as f: return any('#TTFX@' in ln for ln, _ in zip(f, range(8)))
+
 def ttarch2_shaders(path, rel, zoff, start, end, out):
     with open(path, 'rb') as f:
         f.seek(zoff)
@@ -1586,7 +1597,7 @@ def ttarch2_shaders(path, rel, zoff, start, end, out):
             if i + 1 == end: win_end = len(buf)
     x = bytes(buf)
     base_off = lo * chunk_sz
-    label = f'/{rel}'
+    label, ttfx = f'/{rel}', ttarch2_tag()
     for m in re.finditer(re.escape(CTL_MAGIC), x):
         c = m.start()
         if c < win_start or c >= win_end or c + 0x708 > len(x): continue
@@ -1602,7 +1613,7 @@ def ttarch2_shaders(path, rel, zoff, start, end, out):
             if not raw_cs and code[:4] not in (GFX_MAGIC, CS_MAGIC): continue
             st = glslc_stage(ctl, code)
             if st and not check(label, st, ctl, code):
-                out.append((f'{label}#TT2@{base_off + c:#x}', st, ctl, code))
+                out.append((f'{label}#TTFX@{zoff:#x}+{base_off + c:#x}' if ttfx else f'{label}#TT2@{base_off + c:#x}', st, ctl, code))
                 break
 
 

@@ -445,6 +445,19 @@ def rouleau_shaders(d, label):
     if not 12 + 0x20 <= end <= len(d): return []
     return ndsr_shaders(d[12:end], label + '#ROUL') + movie_networks(d, end, label, 'ROUL')
 
+def roulibr_table(d):
+    """3DECKER-NX: whether d is a movie network file without the NDVE or ROUL wrapper (after seedds/nxnative, MIT). Tears of the Kingdom Switch 2 Edition's
+    Lib/Rouleau/rouleau_resource-legacy.Nin_Ounce_NVN2.sarc.zs, member roulibr_nvn.dat: u32 count, 1, the table's length (16 + 16 count), a u32, then per shader the control section's
+    offset, its length, the code area's length and 0; more networks follow in the same form. Every entry is checked against the control section it points at"""
+    if len(d) < 0x20: return False
+    cnt, one, tl, _ = struct.unpack_from('<4I', d)
+    if one != 1 or not 0 < cnt <= 64 or tl != 16 + 16 * cnt or tl > len(d): return False
+    for i in range(cnt):
+        c, cl, kl, z = struct.unpack_from('<4I', d, 16 + 16 * i)
+        if z or c & 3 or c < tl or c + 0x48 > len(d) or c + cl + kl > len(d) or not nvn2_ctl(d[c:c + 0x48]) or struct.unpack_from('<I', d, c + 0x30)[0] != cl or struct.unpack_from('<I', d, c + 0x44)[0] != kl:
+            return False
+    return True
+
 def movie_networks(d, start, label, tag, version=0x14):   # version None: any control section version (the networks after two NDSR packs, ndve_shaders)
     out = []
     for m in re.compile(re.escape(CTL_MAGIC)).finditer(d, start):
@@ -2322,7 +2335,7 @@ def mgfx_effect(d, p, label):
             nctl = struct.unpack_from('<I', bc, 0)[0]; ncode = struct.unpack_from('<I', bc, 4 + nctl)[0] if 8 + nctl <= n else -1
             if vs > 1 or 8 + nctl + ncode != n: red(f'{label} MGFX @{p:#x} shader {i}: {n:#x} bytes, not a control section and a code area')
             ctl, code = bc[4:4 + nctl], bc[8 + nctl:]
-            st = sph_stage(code) if code[:4] == GFX_MAGIC else None
+            st = nvn2_stage(ctl, code) if nvn2_ctl(ctl) else sph_stage(code) if code[:4] == GFX_MAGIC else None   # 3DECKER-NX: an NVN2 code area has no header (Stardew Valley Nintendo Switch 2 Edition, #935)
         why = check(label, st, ctl, code) if st == ('ps', 'vs')[vs] else f'the SPH stage is {st}, the effect says {("pixel", "vertex")[vs]}'
         if why: red(f'{label} MGFX @{p:#x} shader {i}: {why}')
         out.append((f'{label}#MGFX@{p:#x}#{i}', st, ctl, code))
@@ -2738,6 +2751,8 @@ _OODLE = None
 _OOZ = None   # native attempt for this serial split, including its resumed results
 DECODER_RESTART_LIMIT = 3
 _decoder_restarts = 0
+ROW_EXIT_LIMIT = 16   # rows of unproven tables that may end the game's decoder in one split (end_row): above a chance or two in a large game, and an end for a game this reader does not understand
+_row_exits = [0, '']   # how many did (the first one), for split.log
 _PROBE_DECODER = True
 _OODLE_ONLY = False   # main's decoder is known to be Oodle, not LZ5: hle_oodle.c dec_find takes LZ5 whenever main has it (set with _PROBE_DECODER)
 
@@ -2746,6 +2761,32 @@ def oodle_stream(code):
     checksum bit; the types lzd_compressor and ooz know). Asking about other bytes can only be refused, and a refusal can cost the decoder: it is served before the SDK starts, and
     Oodle code that calls into the SDK then aborts"""
     return len(code) > 1 and code[0] & 0x3F == 0x0C and code[1] & 0x7F in (5, 6, 10, 11, 12)
+
+def oodle_first_block_fits(code, raw):
+    """Whether the first block an Oodle stream announces lies in the stream and in its output (third_party/ooz kraken.cpp: Kraken_DecodeStep, Kraken_ParseQuantumHeader). code passes
+    oodle_stream. Kraken, Mermaid, Selkie and Leviathan only: after the two header bytes a big-endian u24 holds the block's size less 1 in 18 bits (all ones: a fill, whose upper bits
+    are 1), then a u24 checksum when the header says so. LZNA's and Bitknit's blocks have another size header, which is not looked at.
+    Bit 6 of the first byte says of any type that the block is stored as it is: the decoder copies that many bytes (256 KiB at most; 16 KiB for LZNA and Bitknit)"""
+    kraken = code[1] & 0x7F in (6, 10, 12)
+    out = min(raw, 0x40000 if kraken else 0x4000)
+    if code[0] & 0x40: return len(code) >= 2 + out
+    if not kraken: return True
+    if len(code) < 5: return False
+    head = int.from_bytes(code[2:5], 'big'); size = head & 0x3FFFF
+    if size == 0x3FFFF: return head >> 18 == 1
+    return size + 1 <= out and 5 + (3 if code[1] & 0x80 else 0) + size + 1 <= len(code)
+
+def oodle_whole_block(code, raw):
+    """Whether these bytes are one Kraken-family block to their last byte (oodle_first_block_fits): what chance does not give, so a row that may well be a shader"""
+    return (oodle_stream(code) and code[1] & 0x7F in (6, 10, 12) and not code[0] & 0x40 and len(code) >= 5 and raw <= 0x40000 and
+            5 + (3 if code[1] & 0x80 else 0) + (int.from_bytes(code[2:5], 'big') & 0x3FFFF) + 1 == len(code))
+
+_lookalikes = [0, '']   # rows of unproven tables kept from the game's decoder in this split (a count, the first one), for split.log
+def said_lookalikes():
+    if _lookalikes[0]: print(f'shader scan: {_lookalikes[0]} possible shader rows are no Oodle stream and were not sent to the game\'s decoder; the first: {_lookalikes[1]}', flush=True)
+    _lookalikes[:] = 0, ''
+    if _row_exits[0]: print(f'shader scan: {_row_exits[0]} possible shader rows ended the game\'s decoder and were left out (no other row showed that they are shaders); the first: {_row_exits[1]}', flush=True)
+    _row_exits[:] = 0, ''
 
 def possible_decoder(img):
     return (b'LZ5_decompress_safe\0' in img or b'OodleLZ_Decompress\0' in img or
@@ -3163,6 +3204,7 @@ def ue_inline_shaders(d, label, out, kind='other', offset=0, *, oodle_inline=Fal
     # Stored and locally compressed LSLG records were collected above. A table can
     # mix them with Oodle. Decode each Oodle row once, including the first.
     decoded = {}
+    ended = set()   # rows that ended the decoder (end_row): not asked again for another candidate table around them
     shader_file = kind in ('global', 'shader')
     unprobed = object()
     if sys.platform == 'android':
@@ -3203,14 +3245,27 @@ def ue_inline_shaders(d, label, out, kind='other', offset=0, *, oodle_inline=Fal
         # The same for a larger row that no Oodle can start on: integers that lie as a one-row table (256 -> 512 bytes) in a global shader cache whose code is in the shader
         # libraries. The Adventures of Elliot's decoder aborted on a row of those sizes (#547; its first bytes are not in that log, the message below now has them). LZ5 streams have
         # no such header, so only when main's decoder is Oodle
-        if _OODLE_ONLY and not oodle_stream(code): return None
+        # A second player's row (256 -> 768 bytes, 0c 8c ff ff) had a header, by chance: Leviathan with checksums. Its first block would be over 0x3ff00 bytes long, in a stream of 256.
+        # A row with the header Unreal's own streams start with (oodle_header) is asked as before
+        if _OODLE_ONLY and not (oodle_stream(code) and (oodle_header or oodle_first_block_fits(code, raw))):
+            if probe:
+                if not _lookalikes[0]: _lookalikes[1] = f'{label} at {offset + at:#x}, {n} -> {raw} bytes, starts {bytes(code[:16]).hex(" ")}'
+                _lookalikes[0] += 1
+            return None
+        if (at, n, raw) in ended: return None
         if sys.platform == 'android' and not (decoder_available or (_OOZ is not None and oodle_header)):
             red(f'{label}: possible compressed shader table at {offset + at:#x}, no recognized streaming decoder in main')
         try: data = oodle_supposed(code, raw)
         except DecoderServiceError as e:
             first, nl, rest = str(e).partition('\n')
             # What tells a real stream from a lookalike, in the line a report carries: the first bytes, and whether a sibling had proved the table
-            raise DecoderServiceError(f'{first} ({label}, shader row at {offset + at:#x}, starts {bytes(code[:4]).hex(" ")}, {"unproven" if probe else "proven"} {kind} table){nl}{rest}') from e
+            e = DecoderServiceError(f'{first} ({label}, shader row at {offset + at:#x}, starts {bytes(code[:16]).hex(" ")}, {"unproven" if probe else "proven"} {kind} table){nl}{rest}')
+            # A row that nothing but its lengths calls a shader costs itself, not the game (proved makes it an error again when another row proves the table).
+            # One with the header Unreal's own streams start with, or that is one whole block, may be a shader: it stays an error, for a shader must not go missing unsaid
+            if not probe or oodle_header or oodle_whole_block(code, raw): raise e from None
+            end_row(e, f'{label} at {offset + at:#x}, {n} -> {raw} bytes, starts {bytes(code[:16]).hex(" ")}')
+            ended.add((at, n, raw))
+            return None
         if data is None and required:
             red(f'{label}: decoder refused shader at {offset + at:#x} ({n} stored bytes, {raw} expected)')
         return data
@@ -3831,6 +3886,7 @@ def scan_blob(d, label, out, depth=0, left=None):
     if d[:4] == b'NDSR': out.extend(ndsr_shaders(d, label)); return
     if d[:4] == b'NDVE': out.extend(ndve_shaders(d, label)); return
     if d[:4] == b'ROUL': out.extend(rouleau_shaders(d, label)); return
+    if roulibr_table(d): out.extend(movie_networks(d, 0, label, 'ROULIBR', None)); return   # 3DECKER-NX: Tears of the Kingdom Switch 2 Edition's movie shaders
     if shaders := sead_prim_shaders(d, label): out.extend(shaders); return
     if d[:len(TFXO)] == TFXO: out.extend(tfxo_shaders(d, label)); return
     if d[:4] == b'MSHD': out.extend(mshd_shaders(d, label)); return
@@ -5142,11 +5198,27 @@ def restart_decoder(error):
     """Try anyway drops the decoder that lost this stream. The next request opens a new one."""
     global _decoder_restarts
     if sys.platform != 'android' or os.environ.get('DM_SPLIT_INCOMPLETE') != '1' or not _OODLE or (_OOZ and _OOZ.used) or _decoder_restarts >= DECODER_RESTART_LIMIT: raise error   # the native attempt's errors go to main's fallback
+    drop_decoder()
+    _decoder_restarts += 1
+
+def end_row(error, row):
+    """A possible shader row of an unproven table ended the game's decoder (#547, #782, #792): count the row, say it, and let the next request open a new decoder, with or without Try
+    anyway. The error itself when the decoder did not exit (it could not start, or timed out), in the native attempt (main's fallback asks the game's), and past ROW_EXIT_LIMIT"""
+    if sys.platform != 'android' or not _OODLE or not _OODLE[0].gone or (_OOZ and _OOZ.used): raise error
+    if _row_exits[0] >= ROW_EXIT_LIMIT:
+        first, nl, rest = str(error).partition('\n')
+        raise DecoderServiceError(f'{first} (after {_row_exits[0]} other rows that ended it){nl}{rest}')
+    cause = re.search(r'game called nn::diag abort[^\n]*|\[dm\] (?:FATAL |CRASH sig=|fault:)[^\n]*', str(error))
+    print(f'shader scan: the game\'s decoder ended on a possible shader row, left out; a new decoder reads the rest: {row}' + (f' ({cause[0][:200]})' if cause else ''), flush=True)
+    if not _row_exits[0]: _row_exits[1] = row
+    _row_exits[0] += 1
+    drop_decoder()
+
+def drop_decoder():
     if rd := os.environ.get('DM_SPLIT_RESUME'):
         # This host cannot verify its earlier replies. Retry must discard these checkpoints even if a later host finishes cleanly.
         os.replace(os.path.join(rd, 'decoder.active'), os.path.join(rd, 'decoder.pending'))
     finish_decoder(interrupted=True)
-    _decoder_restarts += 1
 
 def drop_decoder_checkpoints(rd):
     # Remove the markers last. An interrupted cleanup must run again on Retry.
@@ -5157,6 +5229,8 @@ def drop_decoder_checkpoints(rd):
 def main(require_complete=False):
     global _OOZ, _decoder_restarts
     _decoder_restarts = 0
+    _lookalikes[:] = 0, ''
+    _row_exits[:] = 0, ''
     close_paks()   # cached file descriptors belong to one mount
     if sys.platform == 'android': refresh_mounts()
     uepak.aes_bytes, uepak.aes_seconds = 0, 0.0
@@ -5192,6 +5266,7 @@ def main(require_complete=False):
     finally:
         close_paks()
         _OOZ = None
+        said_lookalikes()
         finish_decoder(interrupted=sys.exc_info()[0] is not None)
 
 
@@ -5375,7 +5450,7 @@ def split(require_complete):
     if short and _OOZ and _OOZ.used: red(short)   # main retries with the game's decoder, which may read them
     if _OOZ and _OOZ.used: print("split: native decoder's shader tables match the profile", flush=True)
     _OOZ = None   # Decoder and tables verified. A publication error belongs to the output.
-    if rd and _decoder_restarts: drop_decoder_checkpoints(rd)
+    if rd and (_decoder_restarts or _row_exits[0]): drop_decoder_checkpoints(rd)
     elif pending: os.unlink(pending)
     if short: red(short)   # after the decoder verified its checkpoints: Try anyway resumes from them
     stage('writing the shaders found')

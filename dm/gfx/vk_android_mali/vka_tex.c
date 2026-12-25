@@ -6,6 +6,7 @@
 // one object and a present through another meet. Every image stays in VK_IMAGE_LAYOUT_GENERAL after its first use: no layout tracking until the draw path needs it
 #if defined(__ANDROID__)
 #include "vka.h"
+#include "vka_astcmode.h"
 #include "vka_astc_gpu.h"
 #include "vka_capture.h"
 #include "vka_poolslot.h"
@@ -26,6 +27,7 @@
 #include "vka_texlimit.h"
 #include "vka_lowram.h"   // Cherry: the low-RAM image cache ceiling (Legacy), kept over Peanuts 0.2.0
 #include "vka_linger.h"   // PEANUTS
+#include "vka_depthfollow.h"   // 3DECKER-NX
 #include "vka_spvpatch.h"
 #include "game_profile.h"
 // 3DECKER-NX: our profiles have no low_ram_* keys (Cherry Native's game.py writes these defines): none is set, so only DM_VK_LOW_RAM turns the low-RAM keys on
@@ -401,7 +403,7 @@ static inline void im_unhold_locked(vka_img *im) {
 // again (g_tver / g_sver, per ID) and the mapping bucket and image epochs still match (g_tmap_gen / g_tgen).   // PEANUTS(upstream-candidate)
 static vka_img *g_big[64]; static int g_nbig;   // large images (DM_VK_BIGIMG_MB), for the storage overlap check (big_note)
 static vka_img *g_lrz_prev;   // PEANUTS: the depth image of the last pass that had one (vka_lrz_touch), under g_tmu
-static vka_img *g_linger[32]; static int g_nlinger;   // PEANUTS: GPU-drawn images kept past their last texture object (linger_keep below), under g_tmu
+static vka_img *g_linger[VKLN_TOP]; static int g_nlinger;   // PEANUTS: GPU-drawn images kept past their last texture object (linger_keep below), under g_tmu
 static void linger_prune_locked(void); static void linger_take(vka_img *im);   // PEANUTS
 static void redo_add_locked(vka_img *im), redo_forget_locked(vka_img *im);   // PEANUTS(upstream-candidate): (the re-read queue, "The CPU wrote the texture's storage")
 // Remakes of images with a view format their list lacks, pending until a draw outside a pass (img_relist, below). Under g_tmu
@@ -1889,48 +1891,8 @@ static uint8_t *unmapped_content(const tex_t *t) {
                                                               (unsigned long long)u, (unsigned long long)((t->L.size + 4095) >> 12), (const void *)t->mem);
     return c;
 }
-static uint64_t ft_hash(uintptr_t lo, uintptr_t hi) {
-    const uint8_t *p = (const uint8_t *)lo; size_t n = hi - lo, i = 0; uint64_t h = 0x9e3779b97f4a7c15ull ^ n, w;
-    for (; i + 8 <= n; i += 8) { memcpy(&w, p + i, 8); h ^= w * 0x87c37b91114253d5ull; h = ((h << 31) | (h >> 33)) * 0x4cf5ad432745937full; }
-    for (; i < n; i++) h = (h ^ p[i]) * 0x100000001b3ull;
-    return h ^ (h >> 29);
-}
-static void img_edges_take(vka_img *im) {
-    if (!im) return;
-    im->edged = 0;
-    if (im->vpool || !im->span || !im->mem) return;
-    if (dm_guest_unmapped((uintptr_t)im->mem, im->L.size)) return;   // the edges are read in place: a page the guest has not mapped would fault
-    uintptr_t pg = nvn_dirty_block_bytes(); if (!pg) pg = (uintptr_t)getpagesize();
-    uintptr_t r[2][2], ia, ie;
-    uintptr_t a = (uintptr_t)im->mem, e = a + im->L.size;
-    ia = (a + pg - 1) & ~(pg - 1); ie = e & ~(pg - 1);
-    if (ie <= ia) { r[0][0] = a; r[0][1] = e; r[1][0] = r[1][1] = 0; }
-    else { r[0][0] = a; r[0][1] = ia; r[1][0] = ie; r[1][1] = e; }
-    for (int i = 0; i < 2; i++) im->edge_h[i] = r[i][1] > r[i][0] ? ft_hash(r[i][0], r[i][1]) : 0;
-    im->edged = !nvn_dirty_since_span(im->span, im->mem, im->L.size, im->stamp);
-}
-static int img_edges_clean(vka_img *im) {
-    if (!im || !im->edged || im->vpool || !im->span || !im->mem) return 0;
-    if (dm_guest_unmapped((uintptr_t)im->mem, im->L.size)) return 0;
-    uintptr_t pg = nvn_dirty_block_bytes(); if (!pg) pg = (uintptr_t)getpagesize();
-    uintptr_t r[2][2], ia, ie;
-    uintptr_t a = (uintptr_t)im->mem, e = a + im->L.size;
-    ia = (a + pg - 1) & ~(pg - 1); ie = e & ~(pg - 1);
-    if (ie <= ia) { r[0][0] = a; r[0][1] = e; r[1][0] = r[1][1] = 0; ia = ie = 0; }
-    else { r[0][0] = a; r[0][1] = ia; r[1][0] = ie; r[1][1] = e; }
-    uint64_t st = nvn_dirty_now();
-    nvn_dirty_protect(im->mem, im->L.size);
-    int in_dirty = (ie > ia && nvn_dirty_since_span(im->span, (const void *)ia, ie - ia, im->stamp));
-    int h0_bad = (r[0][1] > r[0][0] && ft_hash(r[0][0], r[0][1]) != im->edge_h[0]);
-    int h1_bad = (r[1][1] > r[1][0] && ft_hash(r[1][0], r[1][1]) != im->edge_h[1]);
-    if (in_dirty || h0_bad || h1_bad) return 0;
-    im->stamp = st;
-    img_edges_take(im);
-    static uint64_t g_edge_skips;
-    if (++g_edge_skips <= 8) VLOG("texture serial %llu %ux%u format %#x: only shared pages written beside it, re-upload skipped (%llu so far)",
-                                  (unsigned long long)im->serial, im->w, im->h, im->d.format, (unsigned long long)g_edge_skips);
-    return 1;
-}
+#include "vka_edges.h"   // 3DECKER-NX: the shared edge pages of a tracked texture (img_edges_take, img_edges_clean), apart for the host test
+static int img_edges_clean(vka_img *im) { return img_edges_clean_(im, VKA_ENV("DM_VK_MALI_DIRTY_OPT", 1) != 0); }
 static void upload_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // stamp, protect, then read (nvn_mtl.m pkg_upload): a write during the copy is seen at the next check
     if (V.mali_staging && t->mem && t->L.size) {
         if (VKA_ENV("DM_VK_MALI_READBACK_OPT", 1)) mali_gw_sync_spans_locked(vka_done(), (uintptr_t)t->mem, (uintptr_t)t->mem + t->L.size, M6C_SRC_RECONCILE, NULL, 0, 0, 0);
@@ -2604,6 +2566,29 @@ void vka_lrz_touch(VkCommandBuffer cb, vka_img *cur, int loads, int mode) {
     else if (loads && mode >= 2) lrz_copy(cb, cur, 0);
 }
 // PEANUTS end
+
+// 3DECKER-NX, from peanuts-native #3755 (TheRealGD2X)
+// Depth follow (DM_VK_DEPTH_FOLLOW, live, off by default). Mario Tennis Aces draws each crowd sprite with a depth buffer it does not clear every frame: the sprite's depth range
+// moves 1/136 nearer each frame (compare LESS), so what the buffer holds is always behind, and it clears only when the steps start again, about every 135 frames. On the
+// Switch the 88 and 96 sized buffers are the same memory, so that holds when the size changes too. Here each size has an image of its own: one just made holds zeros (the
+// nearest value) and one taken up again holds the steps of its last use, so every pixel of the sprite fails and that kind of spectator is gone for as long as the size
+// lasts. So with the switch a small depth target that is not the image last drawn into over its storage (vka_depthfollow.h) starts at 1.0, the far value. This does not carry the old depth
+// across the change of size, which a game that tests against it would need: hence a switch, for games that draw in front of the old content. rp_begin calls it, no pass open
+void vka_tex_depth_follow(VkCommandBuffer cb, vka_img *im) {
+    if (!cb || !im || im->par || !im->mem || !im->inited || im->m.z || im->f.kind < 3 || !(im->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) || im->levels != 1 || im->layers != 1 ||
+        im->w > 256 || im->h > 256 || !VKA_ENV("DM_VK_DEPTH_FOLLOW", 0)) return;
+    static vkdf_ent last[VKDF_N];   // (the recording thread only)
+    int moved = vkdf_note(last, im->mem, im, im->zkept);
+    im->zkept = 1;
+    if (!moved) return;
+    VkClearDepthStencilValue z = {1.0f, 0}; VkImageSubresourceRange rg = {im->aspect, 0, 1, 0, 1};
+    vka_barrier(cb);
+    vk.vkCmdClearDepthStencilImage(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, &z, 1, &rg);
+    vka_barrier(cb);
+    static uint64_t n; if (n++ < 16 || !(n & 1023))
+        VLOG("depth follow #%llu (frame %llu): depth serial %llu %ux%u is not the image last drawn into over its storage: starts at the far value (DM_VK_DEPTH_FOLLOW)",
+             (unsigned long long)n, (unsigned long long)vka_frame(), (unsigned long long)im->serial, im->w, im->h);
+}
 
 // ---------- Soft textures (vka_soft.h; profile tex_soft) ----------
 // How many of the finest levels a soft texture leaves out: DM_VK_TEX_SOFT_LEVELS (live, 1 by default, 1 to 3), leaving at least two levels. Each level out quarters what
@@ -3636,6 +3621,9 @@ static VkImageView image_view_locked(vka_img *im, VkFormat fmt, VkImageViewType 
     _Static_assert(VKFL_USAGE_STORAGE == VK_IMAGE_USAGE_STORAGE_BIT && VKFL_FEAT_STORAGE_IMAGE == VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT, "vka_fmtlist.h usage bits");
     VkImageViewUsageCreateInfo vu = {VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO, .usage = vkfl_view_usage(im->usage, feats(fmt))};
     VkImageViewCreateInfo ci = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .pNext = vu.usage != im->usage ? &vu : NULL, .image = im->img, .viewType = type, .format = fmt, .components = *swz, .subresourceRange = {asp, level, nlevels, layer, nlayers}};
+    VkImageViewASTCDecodeModeEXT am = {VK_STRUCTURE_TYPE_IMAGE_VIEW_ASTC_DECODE_MODE_EXT, .decodeMode = VK_FORMAT_R8G8B8A8_UNORM};   // 3DECKER-NX: DM_VK_ASTC_UNORM8 (vka_astcmode.h)
+    _Static_assert(VKAM_ASTC_FIRST == VK_FORMAT_ASTC_4x4_UNORM_BLOCK && VKAM_ASTC_LAST == VK_FORMAT_ASTC_12x12_SRGB_BLOCK, "vka_astcmode.h format numbers");
+    if (vka_astc_unorm8(V.astc_mode, fmt)) { am.pNext = ci.pNext; ci.pNext = &am; }
     VkImageView view = VK_NULL_HANDLE; VkResult r = vk.vkCreateImageView(V.dev, &ci, NULL, &view);
     if (r) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 8) VRED("image view of serial %llu format %d type %d levels %u+%u layers %u+%u: %d", (unsigned long long)im->serial, fmt, type, level, nlevels, layer, nlayers, r); }
     else { view_ent *v = malloc(sizeof *v); *v = (view_ent){VIEWS(im), view, fmt, type, asp, level, nlevels, layer, nlayers, *swz, (uint8_t)(rt != 0)}; VIEWS(im) = v; }
@@ -3903,7 +3891,9 @@ static int tex_obj_holds(uintptr_t obj, uint64_t serial) {   // read through the
 // races of issue #6, with water and particles, drawn later, still there). On the Switch the storage keeps its bytes. A lingering image stays in the live list, so a texture
 // of the same storage and shape takes it over (vka_tex_get's same_shape scan), with the lingering reference; one not taken over within two frames, or past 32 lingering,
 // goes. DM_VK_TEX_LINGER=0 (restart): an image goes with its last texture object, as before
-enum { LINGER_MAX = 32, LINGER_FRAMES = 2 };   // (g_linger: above unref_locked)
+// 3DECKER-NX: the 32 is vkln_max (vka_linger.h). Mario Tennis Aces needs more: when its crowd sprites change size it finalizes about 150 small colour and depth targets at
+// once while the replay, a frame behind, still draws and samples them; all but the last 32 lost their images and were made again empty (peanuts-native #3755)
+enum { LINGER_FRAMES = 2 };   // (g_linger: above unref_locked)
 static void linger_drop_at(int i) { vka_img *im = g_linger[i]; g_linger[i] = g_linger[--g_nlinger]; im->linger = 0; unref_locked(im); }
 static void linger_prune_locked(void) {
     uint64_t vka_frame(void); uint64_t f = vka_frame();
@@ -3915,7 +3905,8 @@ static int linger_keep(vka_img *im, const tex_t *t) {   // the texture object's 
     uint64_t vka_frame(void);
     if (!im || !vkln_keep(on, t->mem != NULL, im->gpu_owned, im->refs, im->linger != 0, fresh, im->mode == ST_ZERO, vka_frame(), im->last_frame)) return 0;
     linger_prune_locked();
-    if (g_nlinger == LINGER_MAX) { int o = 0; for (int i = 1; i < g_nlinger; i++) if (g_linger[i]->linger < g_linger[o]->linger) o = i; linger_drop_at(o); }
+    int most = vkln_max(VKA_ENV("DM_VK_TEX_LINGER_MAX", -1), VKA_ENV("DM_VK_DEPTH_FOLLOW", 0) > 0);
+    while (g_nlinger >= most) { int o = 0; for (int i = 1; i < g_nlinger; i++) if (g_linger[i]->linger < g_linger[o]->linger) o = i; linger_drop_at(o); }
     im->linger = vka_frame() + 1;   // (+1: never 0)
     g_linger[g_nlinger++] = im;
     return 1;
