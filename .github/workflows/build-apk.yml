@@ -467,7 +467,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/dolphin/Source/Android/local.properties"
           # API 2609b: File::GetUserPath(D_CONFIG_IDX), bukan GetUserConfigPath
           { grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" || true; } | while read -r f; do
-            sed -i 's/File::GetUserConfigPath()/File::GetUserPath(D_CONFIG_IDX)/g' "$f"; echo "patched $f";
+            sed -i -e 's/File::GetUserConfigPath() + GetUserPath(D_CONFIG_IDX)/File::GetUserPath(D_CONFIG_IDX)/g' -e 's/GetUserConfigPath()/File::GetUserPath(D_CONFIG_IDX)/g' -e 's/\([^:]\w*\)GetUserPath(/\1File::GetUserPath(/g' "$f"; echo "patched $f";
           done
           if grep -rn "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source"; then echo "ERROR sisa GetUserConfigPath"; exit 1; fi
       - name: Build dolphin-gc.aar
