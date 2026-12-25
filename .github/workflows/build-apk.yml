@@ -8,7 +8,7 @@
 # APK resmi, dan build berikutnya tidak bisa update di atas build ini).
 # Thor Turnip: zip terpin SHA-256 a293f1e8... tidak bisa direproduksi byte-per-byte
 # dari source (catatan build-universal.sh upstream), jadi TIDAK dibangun ulang di sini.
-# Isi input thor_zip_url dengan URL zip resmi yang SHA-nya cocok, atau kosongkan:
+# Driver Thor dibangun dari source Mesa di job switch2 (universal+oq+r3).
 # modul Switch 2 tetap dibuat tanpa Thor (game Switch 2 jalan di driver bawaan HP,
 # risiko crash tercatat di bukti) dan workflow menulis peringatan itu apa adanya.
 # Tanpa game/prod.keys/firmware/BIOS/file Nintendo apa pun di workflow ini.
@@ -21,10 +21,6 @@ on:
         description: "versionName APK (README upstream 2026-12-24: 1.8.0)"
         required: true
         default: "1.8.2"
-      thor_zip_url:
-        description: "URL turnip.zip Thor terpin SHA a293f1e8... (kosong = tanpa Thor, dicatat)"
-        required: false
-        default: ""
   push:
     branches: [main]
     paths:
