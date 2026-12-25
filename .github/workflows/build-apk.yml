@@ -952,10 +952,17 @@ jobs:
               echo "ERROR .so hilang dari APK: $so"; exit 1; }
           done
           # Switch 2: tidak ada BuildConfig NX_S2; bukti = *_s2.so + assets/s2 + proses _s2
-          for f in assets/s2/fonts/nintendo_ext.ttf assets/s2/thor/turnip-universal.zip assets/s2/thor/turnip-oq.zip assets/s2/thor/turnip-r3.zip; do
-            grep -q "$f" bukti/apk-listing.txt || grep -qi "$(basename $f)" bukti/apk-listing.txt || {
-              echo "ERROR: file kelengkapan $f tidak ada di APK"; grep -i "thor\|nintendo_ext" bukti/apk-listing.txt || true; exit 1; }
+          grep -q "assets/s2/fonts/nintendo_ext.ttf" bukti/apk-listing.txt || {
+            echo "ERROR: font nintendo_ext.ttf tidak ada di APK"; grep -i "thor\|nintendo_ext" bukti/apk-listing.txt || true; exit 1; }
+          grep -i "thor" bukti/apk-listing.txt | tee bukti/thor-entries.txt || true
+          THOR_N=$(grep -ci "thor.*\.zip" bukti/apk-listing.txt || true)
+          echo "zip Thor di APK: $THOR_N"
+          for z in turnip.zip turnip-oq.zip turnip-r3.zip; do
+            grep -q "assets/s2/thor/$z" bukti/apk-listing.txt || {
+              echo "ERROR: zip Thor $z tidak ada di APK"; cat bukti/thor-entries.txt; exit 1; }
           done
+          [ "$THOR_N" -ge 3 ] || {
+            echo "ERROR: zip Thor kurang dari 3 di APK"; cat bukti/thor-entries.txt; exit 1; }
           grep -q 'lib/arm64-v8a/.*_s2\.so' bukti/apk-listing.txt || {
             echo "ERROR tidak ada library *_s2.so: Switch 2 hilang diam-diam"; exit 1; }
           grep -q 'assets/s2/' bukti/apk-listing.txt || {
