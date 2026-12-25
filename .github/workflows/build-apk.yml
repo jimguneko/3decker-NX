@@ -680,10 +680,10 @@ jobs:
           tar -xzf "$RUNNER_TEMP/stage-dl/stage.tar.gz" -C "$RUNNER_TEMP/stage-work"
           ls "$RUNNER_TEMP/stage-work/stage/lib" "$RUNNER_TEMP/stage-work/py/prefix/include/python3.14/Python.h"
       - name: Thor Turnip 3 driver dari source Mesa (universal+oq+r3)
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_MAIN }}
         run: |
           set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_MAIN"
+          ls "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
           sudo apt-get update -qq && sudo apt-get install -y -qq bison ninja-build zip
           pip install --quiet "meson>=1.7" || pip3 install --quiet --break-system-packages "meson>=1.7"
           meson --version
