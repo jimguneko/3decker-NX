@@ -463,10 +463,10 @@ jobs:
           git -C "$RUNNER_TEMP/dolphin" status --porcelain | head -50
           echo "sdk.dir=$ANDROID_HOME" > "$RUNNER_TEMP/dolphin/Source/Android/local.properties"
           # API 2609b: File::GetUserPath(D_CONFIG_IDX), bukan GetUserConfigPath
-          grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" | while read -r f; do
+          { grep -rl "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source" || true; } | while read -r f; do
             sed -i 's/File::GetUserConfigPath()/File::GetUserPath(D_CONFIG_IDX)/g' "$f"; echo "patched $f";
           done
-          ! grep -rn "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source"
+          if grep -rn "GetUserConfigPath" "$RUNNER_TEMP/dolphin/Source"; then echo "ERROR sisa GetUserConfigPath"; exit 1; fi
       - name: Build dolphin-gc.aar
         working-directory: ${{ runner.temp }}/dolphin/Source/Android
         run: |
